@@ -301,21 +301,34 @@ impl Node for WebSearchNode {
             .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
             .build()?;
 
-        // use DuckDuckGo HTML search
-        let search_url = format!(
-            "https://html.duckduckgo.com/html/?q={}",
-            urlencoding::encode(query)
-        );
+        // DuckDuckGo's HTML endpoint requires a POST with the query as form
+        // data; a plain GET now returns HTTP 202 with an empty landing page.
+        let search_url = "https://html.duckduckgo.com/html/";
+        let form = [("q", query)];
 
         let cancel_token = ctx.cancel_token();
         let response = tokio::select! {
-            res = client.get(&search_url).send() => res?,
+            res = client.post(search_url).form(&form).send() => {
+                res.map_err(|e| anyhow!("web search request failed: {e}"))?
+            }
             _ = cancel_token.cancelled() => {
                 return Err(anyhow!("search cancelled"));
             }
         };
 
-        let html_content = response.text().await?;
+        let status = response.status();
+        let html_content = response
+            .text()
+            .await
+            .map_err(|e| anyhow!("failed to read search response body: {e}"))?;
+        if !status.is_success() {
+            return Err(anyhow!(
+                "web search returned unexpected status {status} (body {} bytes); \
+                 DuckDuckGo may have changed its HTML endpoint or is rate-limiting requests",
+                html_content.len()
+            ));
+        }
+
         let document = Html::parse_document(&html_content);
 
         // parse DuckDuckGo search results
@@ -378,6 +391,16 @@ impl Node for WebSearchNode {
             }
         }
 
+        // a successful response with no parseable results usually means
+        // DuckDuckGo changed its markup or served a block/captcha page rather
+        // than that the query genuinely had no matches.
+        if results.is_empty() && document.select(&result_selector).next().is_none() {
+            return Err(anyhow!(
+                "web search returned no parseable results for '{query}'; \
+                 DuckDuckGo may have changed its HTML structure or blocked the request"
+            ));
+        }
+
         let count = results.len() as i64;
 
         // build the JSON object
@@ -392,25 +415,9 @@ impl Node for WebSearchNode {
     }
 }
 
-// URL encoding helper since we need it for search queries
+// URL decoding helper for unwrapping DuckDuckGo redirect links
 mod urlencoding {
     use std::borrow::Cow;
-
-    pub fn encode(s: &str) -> String {
-        let mut result = String::with_capacity(s.len() * 3);
-        for c in s.chars() {
-            match c {
-                'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '_' | '.' | '~' => result.push(c),
-                ' ' => result.push('+'),
-                _ => {
-                    for byte in c.to_string().as_bytes() {
-                        result.push_str(&format!("%{:02X}", byte));
-                    }
-                }
-            }
-        }
-        result
-    }
 
     pub fn decode(s: &str) -> Result<Cow<'_, str>, ()> {
         let mut result = String::with_capacity(s.len());

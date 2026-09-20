@@ -330,4 +330,27 @@ fi
 rm -f "$WIRED_TMP" "$WIRED_DIR/.state/$(basename "$WIRED_TMP")"
 rmdir "$WIRED_DIR/.state" 2>/dev/null || true
 
+# test 25: --set on a wired input prunes the sole upstream provider and the
+# literal value wins over the (now severed) edge.
+echo "test 25: --set short-circuits wired input..."
+OUTPUT=$($CLI_BIN -q --set 'list_e498eec7/list=["x","y","z"]' --stdout 'echo_61d895c6/output' workflows/data-convert.json 2>set25_stderr.tmp)
+STDERR=$(cat set25_stderr.tmp); rm -f set25_stderr.tmp
+if [[ "$OUTPUT" == *"x"* && "$OUTPUT" == *"z"* ]] && [[ "$STDERR" != *"split_82faed61"* ]]; then
+    echo "--set short-circuit prune passed."
+else
+    echo "--set short-circuit prune failed. stdout: '$OUTPUT', stderr: '$STDERR'"
+    exit 1
+fi
+
+# test 26: --set on one consumer must not prune a provider still feeding others.
+echo "test 26: --set keeps shared provider..."
+OUTPUT=$($CLI_BIN -f --set 'listtojson_c8ecae41/list=["a","b"]' workflows/data-convert.json 2>&1)
+if [[ "$OUTPUT" == *"node [list_e498eec7]"* ]] && [[ "$OUTPUT" != *"pruning node 'list_e498eec7'"* ]]; then
+    echo "--set shared provider kept passed."
+else
+    echo "--set shared provider kept failed. Output:"
+    echo "$OUTPUT"
+    exit 1
+fi
+
 echo "all CLI tests passed!"

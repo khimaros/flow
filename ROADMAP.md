@@ -1,6 +1,33 @@
 # ROADMAP
 
 ```
+[x] fix: OpenAI_Voice_Clone posts to the /v1/voices registry (crispasr) before
+    falling back to /v1/audio/voices, and attests consent on enrolment
+[x] fix: OpenAI_TTS retries with a consent attestation when a server refuses to
+    speak as a cloned voice without one
+[x] fix: OpenAI_Voice_Clone overwrites (?force=true) when the registry already
+    holds the name, and reports the registry's error rather than a routing 404
+[x] fix: voice-clone workflow gave both clone nodes the default name, so they
+    overwrote each other in the registry
+[x] OpenAI_TTS ref_text input and OpenAI_Voice_Clone ref_text output: a wav-backed
+    clone needs the reference transcript at synthesis time or the backend returns
+    empty audio
+[x] OpenAI_TTS voice dropdown: per-model presets from /v1/models meta.llamaswap.voices
+    when the server publishes them, merged with the server's enrolled clones
+[x] new node: AudioConvert (resample / downmix / trim a wav) -- qwen3-tts cloning
+    needs a 24khz mono reference and degrades to silence on a long one, and flow
+    had no way to prepare audio without shelling out to ffmpeg
+[x] fix: flow-cli --stdin/--stdout rejected a handle that is both an input and an
+    output on the same node, reporting the wrong direction instead of resolving it
+[x] python e2e suite running the real workflows against fake-openai (`make test-e2e`)
+[ ] rhai save_asset_base64 does not create generated_assets/, unlike the display
+    node; a rhai user node saving an asset fails unless the dir already exists
+[x] show model aliases as their own selectable rows in dynamic option dropdowns
+[ ] fix: clicking the chevron on a dynamic select/multiselect does not open the options popup (edge interaction band overlays node controls in "edges above nodes" mode)
+[x] fix: web search returns 0 results (DuckDuckGo html endpoint now needs POST); add status/empty-result error reporting
+[x] shift+click on "Run Workflow" forces (skips cache) regardless of run mode
+[x] flow-cli: --set short-circuiting a wired input cuts the edge and prunes orphaned upstream providers
+[x] tts: fall back to binary when server returns non-sse 200 to an sse request
 [@] create a UIComponent::Auto which renders the right thing based on the Value type
 [ ] screenshots and screencast of builtin workflows in README
 [ ] advanced section in nodes or collapse/expand individual inputs

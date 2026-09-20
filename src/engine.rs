@@ -690,8 +690,7 @@ impl Engine {
     }
 
     /// fill missing or empty inputs with spec defaults
-    #[allow(dead_code)]
-    fn apply_defaults(
+    pub fn apply_defaults(
         node_impl: &dyn Node,
         resolved_inputs: &mut BTreeMap<String, Value>,
     ) {

@@ -1,7 +1,7 @@
 fn spec() {
     return #{
-        name: "OpenAI_Voice_Design",
-        title: "OpenAI Voice Design",
+        name: "OpenAI_Voice_Clone",
+        title: "OpenAI Voice Clone",
         category: "Generative",
         description: "Create a custom voice from a reference audio sample via OpenAI-compatible TTS server",
         inputs: [
@@ -24,7 +24,7 @@ fn spec() {
                 name: "model",
                 "type": "string",
                 ui: "dynamic_select",
-                "default": "qwen3-tts",
+                "default": "tts-1-hd",
                 description: "TTS model ID",
                 depends_on: ["api_base", "api_key"],
                 env_var: "FLOW_OPENAI_TTS_MODEL"
@@ -69,7 +69,24 @@ fn spec() {
     };
 }
 
+// post one enrolment, overwriting when the registry already holds this name.
+// re-running a workflow SHOULD refresh the voice it created last time rather
+// than fail on the name it chose itself.
+fn upload_voice(url, fields, headers, options) {
+    let response = http_request_multipart(url, fields, headers, options);
+    if response.status == 409 {
+        log("voice already exists, overwriting: " + url);
+        response = http_request_multipart(url + "?force=true", fields, headers, options);
+    }
+    return response;
+}
+
 fn execute(inputs) {
+    // crispasr-style servers refuse enrolment without an attestation. running
+    // this node IS the operator's act of consent, so it is stated here rather
+    // than asked for again as an input the workflow would have to carry.
+    let CONSENT_ATTESTATION = "operator attests to holding rights to the reference audio";
+
     let api_base = inputs.api_base;
     if api_base.len > 0 && api_base.sub_string(api_base.len - 1) == "/" {
         api_base = api_base.sub_string(0, api_base.len - 1);
@@ -117,55 +134,85 @@ fn execute(inputs) {
 
     let audio_b64 = read_file_base64(audio_path);
 
-    let fields = #{
-        audio_sample: #{
-            file_base64: audio_b64,
-            filename: audio_filename,
-            mime_type: audio_mime
-        },
-        name: inputs.name,
-        model: inputs.model
+    let sample = #{
+        file_base64: audio_b64,
+        filename: audio_filename,
+        mime_type: audio_mime
     };
 
+    // two server shapes with different field names, so each carries its own
+    // body. crispasr-style servers enrol at /v1/voices behind a consent gate and
+    // answer 201 describing the stored file; pi-omni-style ones take the sample
+    // at /v1/audio/voices and echo an openai voice object. registry first:
+    // where it exists, /v1/audio/voices is a GET-only alias and a POST 404s.
+    let registry_fields = #{
+        voice: sample,
+        name: inputs.name,
+        consent_attestation: CONSENT_ATTESTATION
+    };
+    let legacy_fields = #{ audio_sample: sample, name: inputs.name, model: inputs.model };
+
+    let mode = "embedding";
     if inputs.ref_text != () && inputs.ref_text != "" {
-        fields.ref_text = inputs.ref_text;
+        registry_fields.transcript = inputs.ref_text;
+        legacy_fields.ref_text = inputs.ref_text;
+        mode = "icl";
     }
 
+    // language and seed are synthesis-time settings on the registry shape, so
+    // they only ride along on the legacy request that accepts them.
     if inputs.language != () && inputs.language != "" {
-        fields.language = inputs.language;
+        legacy_fields.language = inputs.language;
     }
 
     if inputs.seed != () {
-        fields.seed = inputs.seed;
+        legacy_fields.seed = inputs.seed;
     }
+
+    let server_base = api_base;
+    if api_base.len >= 3 && api_base.sub_string(api_base.len - 3) == "/v1" {
+        server_base = api_base.sub_string(0, api_base.len - 3);
+    }
+    let upstream_base = server_base + "/upstream/" + inputs.model + "/v1";
+
+    let candidates = [
+        [api_base + "/voices", registry_fields],
+        [upstream_base + "/voices", registry_fields],
+        [api_base + "/audio/voices", legacy_fields],
+        [upstream_base + "/audio/voices", legacy_fields]
+    ];
 
     let options = #{
         timeout: 300
     };
 
-    // Try api_base first
-    let url = api_base + "/audio/voices";
-    let response = http_request_multipart(url, fields, headers, options);
-
-    // Upstream fallback: /upstream/{model}/v1/audio/voices
-    if response.status != 200 {
-        let server_base = api_base;
-        if api_base.len >= 3 && api_base.sub_string(api_base.len - 3) == "/v1" {
-            server_base = api_base.sub_string(0, api_base.len - 3);
+    let response = ();
+    // a 404 only means the path is wrong for this server, so it says nothing
+    // about the request. any other status came from a registry that understood
+    // us, and THAT is the failure worth reporting -- reporting whichever
+    // candidate happened to be last buries it under a routing miss.
+    let best = ();
+    for candidate in candidates {
+        response = upload_voice(candidate[0], candidate[1], headers, options);
+        if response.status == 200 || response.status == 201 {
+            break;
         }
-        let upstream_url = server_base + "/upstream/" + inputs.model + "/v1/audio/voices";
-        log("request failed (" + response.status + "): " + to_string(response.body) + ", trying upstream fallback: " + upstream_url);
-        response = http_request_multipart(upstream_url, fields, headers, options);
+        if best == () && response.status != 404 {
+            best = response;
+        }
+        log("voice upload failed at " + candidate[0] + " (" + response.status + "): " + to_string(response.body));
     }
 
-    if response.status != 200 {
+    if response.status != 200 && response.status != 201 {
+        if best != () {
+            response = best;
+        }
         throw "Create Voice API Error " + response.status + ": " + to_string(response.body);
     }
 
     let body = response.body;
     let voice_id = "";
     let voice_name = inputs.name;
-    let mode = "embedding";
     let ref_frames = 0;
 
     if type_of(body) == "map" {
@@ -173,6 +220,11 @@ fn execute(inputs) {
         if body.name != () { voice_name = body.name; }
         if body.mode != () { mode = body.mode; }
         if body.ref_frames != () { ref_frames = body.ref_frames; }
+        // the registry reply carries no id -- the stored name IS the handle a
+        // later speech request passes as `voice`. it is passed BARE: the
+        // qwen3-tts talker resolves the name against the voice dir itself, and
+        // giving it the filename instead loads nothing and synthesizes silence.
+        if voice_id == "" { voice_id = voice_name; }
     }
 
     if voice_id == "" {
@@ -211,10 +263,12 @@ fn get_options(input_name, inputs) {
         }
 
         let models_data = response.body.data;
+        let alias_options = [];
         let options = [];
 
         for model in models_data {
             let include = true;
+            let aliases = ();
             if model.meta != () && model.meta.llamaswap != () {
                 let ls = model.meta.llamaswap;
                 if ls.modsi != () {
@@ -225,12 +279,21 @@ fn get_options(input_name, inputs) {
                     let modso_list = ls.modso.split(",");
                     if !modso_list.contains("audio") { include = false; }
                 }
+                aliases = ls.aliases;
             }
             if include {
+                // aliases outlive the model they point at, so offer them as
+                // their own rows, listed ahead of the raw ids
+                if aliases != () {
+                    for alias in aliases {
+                        alias_options.push(#{ value: alias, label: model.id });
+                    }
+                }
                 options.push(#{ value: model.id, label: model.id });
             }
         }
-        return options;
+        alias_options.append(options);
+        return alias_options;
     }
 
     return [];

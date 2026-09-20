@@ -493,7 +493,11 @@ async fn get_node_options(
         StatusCode::NOT_FOUND
     })?;
 
-    // 4. Call `get_options` on the instantiated Node, applying env var overrides
+    // 4. Call `get_options` on the instantiated Node. the dependency values
+    // arrive as the ui holds them, which is to say only the ones a user typed:
+    // a field left alone shows its default as a placeholder and is sent empty.
+    // resolving env then defaults, exactly as execution does, keeps the options
+    // a node offers in step with the values it will actually run with.
     let mut converted_inputs: BTreeMap<String, flow_rs::value::Value> = request
         .inputs
         .into_iter()
@@ -509,6 +513,7 @@ async fn get_node_options(
         &converted_inputs.clone(),
         &mut converted_inputs,
     );
+    flow_rs::engine::Engine::apply_defaults(node.as_ref(), &mut converted_inputs);
 
     let options = node
         .get_options(&input_name, converted_inputs)

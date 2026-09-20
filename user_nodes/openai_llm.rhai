@@ -23,7 +23,7 @@ fn spec() {
                 name: "model",
                 "type": "string",
                 ui: "dynamic_select",
-                "default": "gpt-3.5-turbo",
+                "default": "llm-1",
                 description: "model ID",
                 depends_on: ["api_base", "api_key"]
             },
@@ -90,6 +90,115 @@ fn spec() {
     };
 }
 
+// what a declared input type accepts from a tool call, as rhai reports it.
+// `any` and `file` take whatever fits: a file is a path string or an object
+// carrying one, and a float is happy with a whole number.
+const ARG_TYPES = #{
+    string: ["string"],
+    integer: ["i64"],
+    float: ["f64", "i64"],
+    boolean: ["bool"],
+    list: ["array"],
+    object: ["map"],
+    file: ["string", "map"],
+};
+
+// closing every rejection the same way: the model's next turn should be a
+// corrected call, and it can only manage that if it knows what is on offer.
+const RETRY_HINT = "re-issue the call with corrected arguments.";
+
+fn comma_list(items) {
+    let out = "";
+    for item in items {
+        if out != "" { out += ", "; }
+        out += item;
+    }
+    return out;
+}
+
+// "url (string, required), query (string, required)" -- the tool's parameters as
+// a model should see them when it got them wrong.
+fn params_line(spec) {
+    let parts = [];
+    for inp in spec.inputs {
+        let part = inp.name + " (" + inp["type"];
+        if inp.required == true { part += ", required"; }
+        parts.push(part + ")");
+    }
+    return comma_list(parts);
+}
+
+fn type_accepted(declared, value) {
+    if declared == "any" { return true; }
+    let accepted = global::ARG_TYPES[declared];
+    if accepted == () { return true; }
+    return accepted.contains(type_of(value));
+}
+
+// check one tool call against the tool's declared schema BEFORE dispatching it.
+// returns #{ args, error }; a non-empty error is meant to be handed back as the
+// tool result rather than thrown.
+//
+// the engine's own rejections are written for a workflow author -- "missing
+// required input 'query' for node xml_select_node" names an inner node the model
+// never saw -- and a model cannot act on that. checking here also keeps the
+// model to the tools it was offered: dispatch_node will run ANY registered node,
+// so without this a workflow advertising one harmless tool could still be talked
+// into ShellCommand.
+fn check_tool_call(tool_name, tool_names, raw_args) {
+    let out = #{ args: #{}, error: "" };
+
+    if !tool_names.contains(tool_name) {
+        out.error = "unknown tool '" + tool_name + "'. available tools: "
+            + comma_list(tool_names) + ". " + global::RETRY_HINT;
+        return out;
+    }
+
+    let spec = node_spec(tool_name);
+    let accepted = "accepted parameters: " + params_line(spec) + ".";
+
+    if raw_args != () && raw_args != "" {
+        try {
+            out.args = parse_json(raw_args);
+        } catch (e) {
+            out.error = tool_name + ": arguments were not valid JSON (" + to_string(e)
+                + "). send one JSON object. " + accepted + " " + global::RETRY_HINT;
+            return out;
+        }
+    }
+    if type_of(out.args) != "map" {
+        out.error = tool_name + ": arguments must be a JSON object, got "
+            + type_of(out.args) + ". " + accepted + " " + global::RETRY_HINT;
+        out.args = #{};
+        return out;
+    }
+
+    let declared = #{};
+    for inp in spec.inputs { declared[inp.name] = inp; }
+
+    let problems = [];
+    for key in out.args.keys() {
+        if declared[key] == () { problems.push("unknown parameter '" + key + "'"); }
+    }
+    for inp in spec.inputs {
+        let value = out.args[inp.name];
+        if value == () {
+            if inp.required == true {
+                problems.push("missing required parameter '" + inp.name + "'");
+            }
+        } else if !type_accepted(inp["type"], value) {
+            problems.push("parameter '" + inp.name + "' expects " + inp["type"]
+                + ", got " + type_of(value));
+        }
+    }
+
+    if problems.len > 0 {
+        out.error = tool_name + ": invalid arguments -- " + comma_list(problems) + ". "
+            + accepted + " " + global::RETRY_HINT;
+    }
+    return out;
+}
+
 // reassemble a single chat-completion turn from an SSE events array.
 // returns #{ content, thinking, tool_calls, usage } where tool_calls is an
 // array of #{ id, name, arguments } (arguments is a JSON string).
@@ -149,19 +258,15 @@ fn reassemble_turn(events) {
 }
 
 // non-streaming fallback for one turn. returns the same shape as reassemble_turn.
-fn fetch_turn_nonstream(url, upstream_url, body, headers) {
-    let resp = http_request("POST", url, body, headers, #{});
-    if resp.status != 200 {
-        resp = http_request("POST", upstream_url, body, headers, #{});
-    }
-    if resp.status != 200 {
-        throw "API Error " + resp.status + ": " + to_string(resp.body);
-    }
+// parse a non-streamed chat-completion body into the same turn shape that
+// reassemble_turn produces. shared by the explicit non-stream fetch and by
+// servers that ignore `stream` and return a 200 json payload to an sse request.
+fn parse_turn_body(rbody) {
     let content = "";
     let thinking = "";
     let tool_calls = [];
     let usage = #{};
-    let choices = resp.body.choices;
+    let choices = rbody.choices;
     if choices != () && type_of(choices) == "array" && choices.len > 0 {
         let msg = choices[0].message;
         if msg != () {
@@ -180,8 +285,19 @@ fn fetch_turn_nonstream(url, upstream_url, body, headers) {
             }
         }
     }
-    if resp.body.usage != () { usage = resp.body.usage; }
+    if rbody.usage != () { usage = rbody.usage; }
     return #{ content: content, thinking: thinking, tool_calls: tool_calls, usage: usage };
+}
+
+fn fetch_turn_nonstream(url, upstream_url, body, headers) {
+    let resp = http_request("POST", url, body, headers, #{});
+    if resp.status != 200 {
+        resp = http_request("POST", upstream_url, body, headers, #{});
+    }
+    if resp.status != 200 {
+        throw "API Error " + resp.status + ": " + to_string(resp.body);
+    }
+    return parse_turn_body(resp.body);
 }
 
 // accumulate usage stats across tool-call iterations. mutates `acc` in place.
@@ -309,7 +425,12 @@ fn execute(inputs) {
 
         let turn = #{};
         if response.status == 200 {
-            turn = reassemble_turn(response.events);
+            if response.body_base64 != () {
+                // server ignored `stream` and returned a 200 json payload.
+                turn = parse_turn_body(parse_json(decode_base64_text(response.body_base64)));
+            } else {
+                turn = reassemble_turn(response.events);
+            }
         } else {
             log("sse upstream also failed (" + response.status + "): " + to_string(response.body) + ", falling back to non-streaming");
             turn = fetch_turn_nonstream(url, upstream_url, body, headers);
@@ -367,34 +488,42 @@ fn execute(inputs) {
         let call_idx = 0;
         for tc in turn.tool_calls {
             call_idx += 1;
-            let args = #{};
-            if tc.arguments != () && tc.arguments != "" {
-                try {
-                    args = parse_json(tc.arguments);
-                } catch (e) {
-                    args = #{};
-                    log("openai_llm: [turn " + iteration + "/call " + call_idx + "] failed to parse tool arguments for '" + tc.name + "': " + to_string(e) + " raw=" + log_truncate.call(tc.arguments, 200));
-                }
-            }
-            log("openai_llm: [turn " + iteration + "/call " + call_idx + "] -> " + tc.name + "(" + log_truncate.call(args, 300) + ")");
+            let checked = check_tool_call(tc.name, tool_names, tc.arguments);
+            let args = checked.args;
             let result = ();
             let failed = false;
-            try {
-                result = dispatch_node(tc.name, args);
-            } catch (e) {
-                result = #{ error: to_string(e) };
+            if checked.error != "" {
+                // a rejection the model can act on, so the next turn can fix the
+                // call instead of repeating it. nothing is dispatched, and the
+                // text goes back bare -- wrapping it in a map would hand the
+                // model rhai syntax to read past before reaching the point.
+                result = "error: " + checked.error;
                 failed = true;
+                log("openai_llm: [turn " + iteration + "/call " + call_idx + "] -> " + tc.name + " REJECTED raw=" + log_truncate.call(tc.arguments, 200));
+            } else {
+                log("openai_llm: [turn " + iteration + "/call " + call_idx + "] -> " + tc.name + "(" + log_truncate.call(args, 300) + ")");
+                try {
+                    result = dispatch_node(tc.name, args);
+                } catch (e) {
+                    // dispatch_node's message already names the tool
+                    result = "error: " + to_string(e);
+                    failed = true;
+                }
             }
             if failed {
-                log("openai_llm: [turn " + iteration + "/call " + call_idx + "] <- " + tc.name + " FAILED: " + log_truncate.call(result.error, 300));
+                log("openai_llm: [turn " + iteration + "/call " + call_idx + "] <- " + tc.name + " FAILED: " + log_truncate.call(result, 300));
             } else {
                 log("openai_llm: [turn " + iteration + "/call " + call_idx + "] <- " + tc.name + " ok result=" + log_truncate.call(result, 300));
             }
             total_tool_calls += 1;
-            // tool result must be a string in the OpenAI protocol.
+            // tool result must be a string in the OpenAI protocol. a node's
+            // outputs go back as JSON rather than rhai's `#{...}` rendering,
+            // which a model has no reason to know how to read.
             let content_str = "";
             if type_of(result) == "string" {
                 content_str = result;
+            } else if type_of(result) == "map" {
+                content_str = result.to_json();
             } else {
                 content_str = to_string(result);
             }
@@ -424,8 +553,8 @@ fn get_options(input_name, inputs) {
         for n in nodes {
             if n.name == "OpenAI_LLM" { continue; }
             let label = n.name;
-            if n.title != () && n.title != "" && n.title != n.name {
-                label = n.name + " — " + n.title;
+            if n.title != () && n.title != "" {
+                label = n.title;
             }
             options.push(#{ value: n.name, label: label });
         }
@@ -458,10 +587,12 @@ fn get_options(input_name, inputs) {
         }
 
         let models_data = response.body.data;
+        let alias_options = [];
         let options = [];
 
         for model in models_data {
             let include = true;
+            let aliases = ();
             if model.meta != () && model.meta.llamaswap != () {
                 let ls = model.meta.llamaswap;
                 if ls.modsi != () {
@@ -472,12 +603,21 @@ fn get_options(input_name, inputs) {
                     let modso_list = ls.modso.split(",");
                     if !modso_list.contains("text") { include = false; }
                 }
+                aliases = ls.aliases;
             }
             if include {
+                // aliases outlive the model they point at, so offer them as
+                // their own rows, listed ahead of the raw ids
+                if aliases != () {
+                    for alias in aliases {
+                        alias_options.push(#{ value: alias, label: model.id });
+                    }
+                }
                 options.push(#{ value: model.id, label: model.id });
             }
         }
-        return options;
+        alias_options.append(options);
+        return alias_options;
     }
     return [];
 }

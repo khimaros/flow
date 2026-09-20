@@ -286,7 +286,7 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
                 )}
                 <span
                   style={{
-                    flex: 1,
+                    flex: "0 1 auto",
                     minWidth: 0,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -295,6 +295,22 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
                 >
                   {opt.value}
                 </span>
+                {opt.label && opt.label !== opt.value && (
+                  <span
+                    style={{
+                      flex: "0 1 auto",
+                      minWidth: 0,
+                      marginLeft: "auto",
+                      paddingLeft: "8px",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      opacity: 0.55,
+                    }}
+                  >
+                    {opt.label}
+                  </span>
+                )}
               </label>
             );
           })

@@ -80,7 +80,7 @@
       },
       "size": {
         "width": 420.0,
-        "height": 210.0
+        "height": 555.0
       },
       "inputs": {
         "message": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"username\": {\n      \"type\": \"string\"\n    },\n    \"bio\": {\n      \"type\": \"string\"\n    },\n    \"followers\": {\n      \"type\": \"integer\"\n    },\n    \"following\": {\n      \"type\": \"integer\"\n    },\n    \"stars_received\": {\n      \"type\": \"integer\"\n    },\n    \"external_links\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" }\n    },\n    \"achievements\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" }\n    },\n    \"repositories\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"repository\": {\n            \"type\": \"string\"\n          },\n          \"language\": {\n            \"type\": \"string\"\n          },\n          \"description\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"repository\",\n          \"language\",\n          \"description\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"username\",\n    \"bio\",\n    \"followers\",\n    \"following\",\n    \"stars_received\",\n    \"external_links\",\n    \"repositories\"\n  ]\n}"
@@ -140,12 +140,12 @@
       "id": "displayjson_8e0145e9",
       "type": "DisplayJson",
       "position": {
-        "x": 810.0,
-        "y": -180.0
+        "x": 1215.0,
+        "y": -405.0
       },
       "size": {
-        "width": 420.0,
-        "height": 330.0
+        "width": 495.0,
+        "height": 555.0
       },
       "inputs": {},
       "skipCache": false,

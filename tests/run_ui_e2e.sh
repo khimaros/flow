@@ -46,20 +46,7 @@ cp workflows/*.json "$TEST_DATA_DIR/workflows/"
 # copy user nodes to the test data dir
 find user_nodes -maxdepth 1 -type f -exec cp {} "$TEST_DATA_DIR/user_nodes/" \;
 
-# 1. Build the UI
-# echo "building UI..."
-# cd ui
-# npm install
-# # Install playwright browsers (chromium only to save time/space)
-# npx playwright install chromium
-# npm run build
-# cd ..
-
-# 2. Build the server (embeds the UI)
-# echo "building server..."
-# cargo build --bin flow-server
-
-# 3. Start the server (fail fast if port is taken)
+# 1. Start the server (fail fast if port is taken)
 if lsof -i :$SERVER_PORT -sTCP:LISTEN >/dev/null 2>&1; then
     echo "ERROR: port $SERVER_PORT is already in use. kill the stale process first:"
     lsof -i :$SERVER_PORT -sTCP:LISTEN
@@ -70,7 +57,7 @@ RUST_LOG=debug $SERVER_BIN --listen 127.0.0.1:$SERVER_PORT --data-dir "$TEST_DAT
 SERVER_PID=$!
 echo $SERVER_PID > "$PID_FILE"
 
-# 4. Wait for server
+# 2. Wait for server
 echo "waiting for server to be ready..."
 MAX_RETRIES=30
 for i in $(seq 1 $MAX_RETRIES); do
@@ -86,7 +73,7 @@ for i in $(seq 1 $MAX_RETRIES); do
     sleep 1
 done
 
-# 5. Run Playwright tests
+# 3. Run Playwright tests
 echo "running Playwright tests..."
 cd ui
 # don't exit on test failure - we want to clean up

@@ -63,7 +63,7 @@
         "height": 210.0
       },
       "inputs": {
-        "message": "list all debian packages that could be useful for scuba diving"
+        "message": "show me the install operating system version"
       },
       "skipCache": false,
       "bypassed": false

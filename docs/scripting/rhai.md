@@ -79,6 +79,11 @@ rules:
 
 required if any input uses `ui: "dynamic_select"` or `"dynamic_multi_select"`. returns an array of strings or `#{value, label}` maps based on `input_name` and the (possibly partial) `inputs` map.
 
+`value` is what gets stored on the input. `label` is optional supplementary
+detail rendered dimmed beside it and matched by the search box; it is omitted
+from the row when it equals `value`. the openai nodes use this to list each
+llama-swap alias as its own row labelled with the model id it points at.
+
 ## host functions
 
 logging and control flow:
@@ -117,11 +122,21 @@ registry introspection (available in spec/get_options/execute):
 
 - `list_nodes() -> array`: array of `#{name, title, category, description}` for every registered node type
 - `node_spec(name) -> object`: full metadata for one node type
-- `node_to_openai_tool(name) -> object`: build an OpenAI tools-API entry from a node's input spec
+- `node_to_openai_tool(name) -> object`: build an OpenAI tools-API entry from a node's input spec. the parameter schema sets `additionalProperties: false`, so a provider that constrains generation holds the model to the declared inputs
 
 dispatching other nodes (execute only):
 
 - `dispatch_node(name, inputs) -> map`: invoke another registered node by type name. inputs is a map of input name to value; returns the node's outputs as a map. cancellation and partial-output emission propagate through the parent context.
+
+`dispatch_node` runs ANY registered node, and its error text is written for a
+workflow author -- a declarative node's failure names the inner node the caller
+never saw. a script exposing nodes to a model (see `OpenAI_LLM`'s
+`check_tool_call`) should therefore check a call against `node_spec` first:
+that the tool was one actually offered, that the arguments parse as a JSON
+object, that every key is declared, that required ones are present, and that
+types match. hand rejections back as the tool result, naming the tool, the
+parameter and what the tool accepts, so the model's next turn can be a
+corrected call instead of the same one again.
 
 ## file inputs
 

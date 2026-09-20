@@ -13,7 +13,7 @@
       },
       "inputs": {
         "model": "",
-        "prompt": "Summarize the articles and comment sections from the top 3 most recent Hacker News stories.",
+        "prompt": "Summarize the articles and comment sections from the three most recent Hacker News stories.",
         "system_prompt": "You are a research agent. Use the provided tools to gather facts from the live web before answering. Cite the URLs you consulted.",
         "tools": [
           "FetchArticle",

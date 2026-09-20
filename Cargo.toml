@@ -1,6 +1,6 @@
 [package]
 name = "flow-rs"
-version = "0.4.2"
+version = "0.5.0"
 edition = "2021"
 
 [dependencies]
@@ -27,7 +27,12 @@ tower-http = { version = "0.6.8", features = ["cors", "fs", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 chrono = "0.4"
-rhai = { version = "1.23.6", features = ["serde", "sync"] }
+# `metadata` is what routes rhai's parse_json through serde_json instead of its
+# own object-map parser (see rhai src/packages/lang_core.rs). without it, json a
+# model actually emits -- a repeated key, which json allows and every other
+# parser resolves last-wins -- is a rhai SYNTAX error, and syntax errors are not
+# catchable, so a script cannot defend itself against one.
+rhai = { version = "1.23.6", features = ["serde", "sync", "metadata"] }
 pyo3 = { version = "0.23", features = ["auto-initialize"], optional = true }
 rand = "0.8"
 url = "2.4"

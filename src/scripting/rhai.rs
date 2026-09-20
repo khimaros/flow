@@ -143,6 +143,11 @@ fn build_openai_tool_def(meta: &crate::node::NodeMetadata) -> JsonValue {
                 "type": "object",
                 "properties": properties,
                 "required": required,
+                // the tool takes what it declares and nothing else. a provider
+                // that constrains generation can hold the model to it up front;
+                // for the ones that ignore it, the agent loop rejects the extra
+                // parameter and says so.
+                "additionalProperties": false,
             }
         }
     })
@@ -898,6 +903,31 @@ impl RhaiEngine {
                     return Ok(Dynamic::from(result));
                 }
 
+                let content_type = response
+                    .headers()
+                    .get("content-type")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_string();
+
+                // servers that ignore stream_format return a 200 with the raw
+                // (binary) payload instead of an event stream. reading that as
+                // utf-8 lines fails ("stream did not contain valid utf-8"), so
+                // hand the body back base64-encoded, matching http_request_binary's
+                // shape, and let the caller use it directly.
+                if !content_type.contains("event-stream") {
+                    let bytes = response
+                        .bytes()
+                        .map_err(|e| format!("failed to read response body: {}", e))?;
+                    let b64_body =
+                        base64::engine::general_purpose::STANDARD.encode(&bytes);
+                    let mut result = Map::new();
+                    result.insert("status".into(), Dynamic::from(status as i64));
+                    result.insert("body_base64".into(), Dynamic::from(b64_body));
+                    result.insert("content_type".into(), Dynamic::from(content_type));
+                    return Ok(Dynamic::from(result));
+                }
+
                 let reader = std::io::BufRead::lines(std::io::BufReader::new(response));
                 let mut events: Vec<JsonValue> = Vec::new();
                 let mut accumulated: std::collections::HashMap<String, String> =
@@ -1028,9 +1058,10 @@ impl RhaiEngine {
                 let dispatch_name = name.to_string();
                 let outputs = handle
                     .block_on(async move { node.execute(node_inputs, node_ctx).await })
-                    .map_err(|e| {
-                        format!("dispatch_node('{}') failed: {:#}", dispatch_name, e)
-                    })?;
+                    // named plainly rather than as "dispatch_node('x') failed":
+                    // the agent loop hands this text to a model, which has no
+                    // use for the host function that carried the call.
+                    .map_err(|e| format!("{} failed: {:#}", dispatch_name, e))?;
 
                 let json_out = serde_json::to_value(&outputs)
                     .map_err(|e| format!("dispatch_node: failed to serialize outputs: {}", e))?;

@@ -24,7 +24,7 @@ fn spec() {
                 name: "model",
                 "type": "string",
                 ui: "dynamic_select",
-                "default": "dall-e-3",
+                "default": "tti-1",
                 description: "image model ID",
                 depends_on: ["api_base", "api_key"]
             },
@@ -98,7 +98,9 @@ fn execute(inputs) {
     // The server parses <sd_cpp_extra_args> JSON for advanced params
     let extra_args = #{
         cfg_scale: inputs.cfg_scale,
-        steps: inputs.steps,
+	sample_params: #{
+            sample_steps: inputs.steps
+        },
         width: inputs.width,
         height: inputs.height
     };
@@ -187,10 +189,12 @@ fn get_options(input_name, inputs) {
         }
 
         let models_data = response.body.data;
+        let alias_options = [];
         let options = [];
 
         for model in models_data {
             let include = true;
+            let aliases = ();
             if model.meta != () && model.meta.llamaswap != () {
                 let ls = model.meta.llamaswap;
                 if ls.modsi != () {
@@ -201,12 +205,21 @@ fn get_options(input_name, inputs) {
                     let modso_list = ls.modso.split(",");
                     if !modso_list.contains("image") { include = false; }
                 }
+                aliases = ls.aliases;
             }
             if include {
+                // aliases outlive the model they point at, so offer them as
+                // their own rows, listed ahead of the raw ids
+                if aliases != () {
+                    for alias in aliases {
+                        alias_options.push(#{ value: alias, label: model.id });
+                    }
+                }
                 options.push(#{ value: model.id, label: model.id });
             }
         }
-        return options;
+        alias_options.append(options);
+        return alias_options;
     }
 
     return [];

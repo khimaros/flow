@@ -22,7 +22,6 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-ROOT="$(pwd)"
 
 PLATFORM=""
 ARCH=""

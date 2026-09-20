@@ -378,8 +378,11 @@ fn validate_pipe_handles(
         let output_specs = flow_rs::node::effective_outputs(&*node_impl, &resolved_for_spec);
         let input_names: Vec<String> = input_specs.iter().map(|s| s.name.clone()).collect();
         let output_names: Vec<String> = output_specs.iter().map(|s| s.name.clone()).collect();
+        // the wrong-direction hint is only a hint: a name that IS valid in the
+        // direction asked for wins, since a node may carry the same name as
+        // both an input and an output (a converter, a passthrough).
         if direction == "input" {
-            if output_names.contains(&target.handle) {
+            if !input_names.contains(&target.handle) && output_names.contains(&target.handle) {
                 let suggestion = workflow.edges.iter()
                     .find(|e| e.source == target.node_id && e.source_handle == target.handle)
                     .map(|e| format!("\nconnected to {}/{}. did you mean: --stdin {}/{}", e.target, e.target_handle, e.target, e.target_handle));
@@ -396,7 +399,7 @@ fn validate_pipe_handles(
                 );
             }
         } else {
-            if input_names.contains(&target.handle) {
+            if !output_names.contains(&target.handle) && input_names.contains(&target.handle) {
                 let suggestion = workflow.edges.iter()
                     .find(|e| e.target == target.node_id && e.target_handle == target.handle)
                     .map(|e| format!("\nconnected from {}/{}. did you mean: --stdout {}/{}", e.source, e.source_handle, e.source, e.source_handle));
@@ -1266,6 +1269,46 @@ async fn run() -> anyhow::Result<()> {
     }
 }
 
+/// when a literal --set value short-circuits a wired input, the edge feeding
+/// that input is dead (the literal wins in to_execution). cut those edges and
+/// cascade-prune upstream providers left without any consumer, so we don't
+/// execute nodes whose only purpose was supplying the overridden input.
+fn prune_short_circuited(workflow: &mut Workflow, set_targets: &HashSet<String>, quiet: bool) {
+    let mut orphan_candidates: Vec<String> = Vec::new();
+    workflow.edges.retain(|e| {
+        let key = format!("{}/{}", e.target, e.target_handle);
+        if set_targets.contains(&key) {
+            orphan_candidates.push(e.source.clone());
+            false
+        } else {
+            true
+        }
+    });
+
+    while let Some(src) = orphan_candidates.pop() {
+        // keep nodes that still feed something downstream
+        if workflow.edges.iter().any(|e| e.source == src) {
+            continue;
+        }
+        if !workflow.nodes.iter().any(|n| n.id == src) {
+            continue;
+        }
+        // this provider is now dead: its upstreams become candidates too
+        orphan_candidates.extend(
+            workflow
+                .edges
+                .iter()
+                .filter(|e| e.target == src)
+                .map(|e| e.source.clone()),
+        );
+        workflow.edges.retain(|e| e.target != src);
+        workflow.nodes.retain(|n| n.id != src);
+        if !quiet {
+            eprintln!("pruning node '{}' (input short-circuited by --set)", src);
+        }
+    }
+}
+
 async fn run_workflow(cli: RunArgs) -> anyhow::Result<()> {
     let workflow_file = cli.workflow_file.as_ref().ok_or_else(|| {
         anyhow::anyhow!(
@@ -1300,6 +1343,10 @@ async fn run_workflow(cli: RunArgs) -> anyhow::Result<()> {
         node.inputs.insert(input_name.to_string(), parsed);
         set_targets.insert(format!("{}/{}", resolved_id, input_name));
     }
+
+    // a literal --set overrides any edge feeding that input, so cut those
+    // edges and prune upstream providers that no longer feed anything.
+    prune_short_circuited(&mut workflow, &set_targets, cli.quiet);
 
     // resolve stdin targets
     let stdin_targets: Vec<PipeTarget> = if cli.stdin_targets.is_empty() {

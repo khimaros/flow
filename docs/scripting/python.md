@@ -68,6 +68,10 @@ rules:
 
 required if any input uses `ui=dynamic_select`. returns a list of strings or `{"value", "label"}` dicts based on `input_name` and the (possibly partial) `inputs` dict.
 
+`value` is what gets stored on the input. `label` is optional supplementary
+detail rendered dimmed beside it and matched by the search box; it is omitted
+from the row when it equals `value`.
+
 ## engine globals
 
 - `log(msg)`: write to server log (prefer over `print`)

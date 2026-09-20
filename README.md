@@ -26,9 +26,11 @@ cd flow-*/
 ./flow-server
 ```
 
-then open <http://127.0.0.1:3000>. binaries are published for linux and
-macos on x86_64 and arm64, in `py<ver>` (with python user-node support)
-and `nopy` variants.
+then open <http://127.0.0.1:3000>. binaries are published for linux on
+x86_64 and arm64 and for macos on arm64, in `py<ver>` (with python
+user-node support) and `nopy` variants. every release also carries a
+`SHA256SUMS` file, so a download can be checked with
+`sha256sum -c SHA256SUMS --ignore-missing`.
 
 to point flow at a local or remote openai-compatible LLM:
 
@@ -86,7 +88,7 @@ right out of the box you get:
 | core       | `Echo`, `Read`, `RandomInteger`                                        |
 | process    | `ShellCommand` (with stdin, streaming stdout, glob expansion)          |
 | web / HTTP | `HttpRequest`, `WebFetch`, `WebSearch`, `HtmlToMarkdown`               |
-| data       | `JsonQuery`, `Templatize`, `Join`, `Split`, `ListToJson`, `RegexpExtract`, `List` |
+| data       | `JsonQuery`, `Templatize`, `Join`, `Split`, `ListToJson`, `RegexpExtract`, `List`, `AudioConvert` |
 | display    | `DisplayMarkdown`, `DisplayJson`, `DisplayImage`, `DisplayAudio`, `AudioInput` |
 
 the bundled scripted user nodes in [`user_nodes/`](user_nodes) add
@@ -117,6 +119,20 @@ starting the server or CLI:
 
 when an env var is active, the UI shows a badge on the input field. values
 set directly on the node always take priority over environment variables.
+
+the `model` dropdown on the openai nodes lists models fetched from the
+server, filtered to those whose input/output modalities suit the node. when
+the server advertises llama-swap aliases, each alias is offered as its own
+row at the top of the list, labelled with the model id it currently points
+at — picking the alias keeps the indirection, so the workflow follows the
+alias when you re-point it.
+
+the `voice` dropdown on `OpenAI_TTS` prefers the presets the server publishes
+for the selected model. a preset belongs to one model, and picking one the
+loaded model cannot load synthesizes empty audio instead of reporting a bad
+voice, so that per-model listing is used on its own. where the server
+publishes no voice data, or the model accepts a reference sample (and so can
+speak as a clone), the voices enrolled on the server are listed too.
 
 to list all available env vars:
 
@@ -164,12 +180,24 @@ OPENAI_API_BASE=https://api.openai.com/v1 OPENAI_API_KEY=sk-... make start
 ```bash
 git clone https://github.com/khimaros/flow.git
 cd flow
+make deps
 make build
 ```
 
-`make build` runs `npm install && npm run build` in `ui/` and then
-`cargo build --workspace`. the rust build embeds the freshly-built UI
-into the server binary, so no extra static-file step is needed.
+`make deps` installs the UI dependencies from `ui/package-lock.json`, the
+playwright browser used by the UI tests, the rust crates, and the python
+packages the shipped `.py` nodes import (`requirements-nodes.txt`, into
+`.venv` — `XmlSelect` needs `lxml`). run it after a fresh clone and whenever
+the lockfiles change.
+
+flow adds that venv to the embedded interpreter's path itself, since an
+embedded interpreter picks up no virtualenv on its own. set
+`FLOW_PYTHON_VENV` to use one from elsewhere; otherwise an activated
+`VIRTUAL_ENV` is used, falling back to `.venv` in the working directory.
+
+`make build` runs `npm run build` in `ui/` and then `cargo build
+--workspace`. the rust build embeds the freshly-built UI into the server
+binary, so no extra static-file step is needed.
 
 ### run the web UI
 
@@ -198,7 +226,8 @@ cargo run --bin flow-cli -- workflows/shell-pipes.json
 # pipe stdin into a Read node
 fortune | cargo run --bin flow-cli -- workflows/read-echo.json
 
-# override an input value at the command line
+# override an input value at the command line. overriding a wired input
+# severs that edge and skips the upstream node that only fed it.
 cargo run --bin flow-cli -- workflows/text-to-speech.json \
     --set tts_input/text="hello from flow"
 
@@ -318,11 +347,17 @@ tests/              # API, CLI, and playwright UI end-to-end tests
 ```bash
 make build        # build server + UI
 make start        # run flow-server on http://127.0.0.1:3000
-make test         # run all e2e tests (API + CLI + UI)
+make test         # run all e2e tests (API + CLI + UI + workflows)
+make test-e2e     # run the shipped workflows against a mock openai server
 make lint         # cargo clippy + ui eslint
 make format       # cargo fmt + prettier + black
 make precommit    # lint + test, run before pushing
 ```
+
+`make test-e2e` runs the workflows in [`workflows/`](workflows) end to end
+against [fake-openai](https://github.com/khimaros/fake-openai), so the
+openai-backed nodes are covered without a live provider or an api key. clone it
+beside this repo; the target skips with a message when it is absent.
 
 see [CONTRIBUTING.md](CONTRIBUTING.md) for the full developer guide,
 [ROADMAP.md](ROADMAP.md) for what's planned and what's done, and the

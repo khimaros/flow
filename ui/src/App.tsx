@@ -1742,9 +1742,10 @@ function AppInner() {
         ></div>
         <div style={{ display: "flex", gap: "0", position: "relative" }}>
           <button
-            onClick={() => submitJob(undefined, runMode === "force")}
+            onClick={(e) => submitJob(undefined, runMode === "force" || e.shiftKey)}
             className="toolbar-btn"
             style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
+            title="Run Workflow (shift+click to force, skip cache)"
           >
             <Play size={16} />{" "}
             {runMode === "force" ? "Run Workflow (force)" : "Run Workflow"}

@@ -76,7 +76,7 @@
         "api_base": "",
         "api_key": "",
         "model": "",
-        "system_prompt": "Generate a detailed prompt for use with diffusion based text to image generators such as Stable Diffusion, Z-Image Turbo, or Qwen Image. Elaborate creatively on aspects that are ambiguous. Output ONLY the enhanced prompt.",
+        "system_prompt": "Generate a detailed prompt for use with a diffusion based text to image generator. Elaborate creatively on aspects that are ambiguous. Output ONLY the enhanced prompt.",
         "temperature": null
       },
       "skipCache": false,

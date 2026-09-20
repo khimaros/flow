@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod common;
 pub mod declarative;
 pub mod display;
@@ -27,6 +28,7 @@ pub fn register_all(registry: &mut NodeRegistry, quiet: bool) {
     registry.register("JsonQuery", || Box::new(json::JsonQueryNode));
     registry.register("RandomInteger", || Box::new(random::RandomIntegerNode));
     registry.register("AudioInput", || Box::new(display::AudioInputNode));
+    registry.register("AudioConvert", || Box::new(audio::AudioConvertNode));
     registry.register("DisplayImage", || Box::new(display::DisplayImageNode));
     registry.register("DisplayAudio", || Box::new(display::DisplayAudioNode));
     registry.register("DisplayMarkdown", || Box::new(display::DisplayMarkdownNode));

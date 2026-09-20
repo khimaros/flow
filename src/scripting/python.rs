@@ -1,6 +1,7 @@
 use super::*;
 use pyo3::prelude::*;
 use pyo3::types::{PyCFunction, PyDict, PyList, PyModule};
+use std::sync::OnceLock;
 use tracing::{debug, info};
 
 #[pyfunction]
@@ -16,9 +17,59 @@ impl Default for PythonEngine {
     }
 }
 
+// an embedded interpreter reads no pyvenv.cfg, so pointing PYO3_PYTHON at a
+// venv's python still leaves sys.prefix on the base install and the venv's
+// packages unreachable. the venv therefore has to be named explicitly, in the
+// order a developer would expect: an override, then whatever is activated
+// (mise's `_.python.venv` exports VIRTUAL_ENV, as does `activate`), then the
+// project convention -- .venv beside user_nodes/, resolved from the cwd like
+// the rest of flow's directories. none of the three exist in CI, where the
+// system interpreter already has what it needs.
+const VENV_OVERRIDE_VAR: &str = "FLOW_PYTHON_VENV";
+const VENV_ACTIVE_VAR: &str = "VIRTUAL_ENV";
+const VENV_DEFAULT_DIR: &str = ".venv";
+
+/// glob rather than a version path, so the interpreter's minor version does not
+/// have to be known here. addsitedir over sys.path.append, to honour .pth files.
+const ADD_SITE_PACKAGES: &std::ffi::CStr = c"
+import glob, site
+for d in sorted(glob.glob(venv + '/lib/python*/site-packages')):
+    site.addsitedir(d)
+";
+
 impl PythonEngine {
     pub fn new() -> Self {
         Self
+    }
+
+    /// make a virtualenv's packages importable, once per process.
+    ///
+    /// the shipped python nodes need third-party packages (XmlSelect needs
+    /// lxml), and installing those into the pinned toolchain would leak into
+    /// every other project sharing it.
+    fn add_venv_to_path(py: Python<'_>) {
+        static VENV: OnceLock<Option<String>> = OnceLock::new();
+        let venv = VENV.get_or_init(|| {
+            let named = std::env::var(VENV_OVERRIDE_VAR)
+                .or_else(|_| std::env::var(VENV_ACTIVE_VAR))
+                .unwrap_or_else(|_| VENV_DEFAULT_DIR.to_string());
+            std::fs::canonicalize(&named)
+                .ok()
+                .filter(|p| p.is_dir())
+                .map(|p| p.to_string_lossy().into_owned())
+        });
+        let Some(venv) = venv else { return };
+
+        let locals = PyDict::new(py);
+        // not fatal: nodes needing no extra package still run, and the ones that
+        // do report the missing import themselves
+        match locals
+            .set_item("venv", venv)
+            .and_then(|_| py.run(ADD_SITE_PACKAGES, None, Some(&locals)))
+        {
+            Ok(()) => debug!("python venv on sys.path: {}", venv),
+            Err(e) => debug!("could not put {} on sys.path: {}", venv, e),
+        }
     }
 
     /// set up Python environment and execute a script, returning the globals dict
@@ -29,6 +80,7 @@ impl PythonEngine {
     ) -> PyResult<Bound<'py, PyDict>> {
         let globals = module.dict();
         globals.set_item("log", wrap_pyfunction!(log, module)?)?;
+        Self::add_venv_to_path(py);
 
         // monkey-patch signal.signal to be a no-op - signals only work in main thread
         // but user scripts may import libraries (like meshtastic) that try to use them
@@ -59,6 +111,7 @@ impl PythonEngine {
     ) -> PyResult<Bound<'py, PyDict>> {
         let globals = module.dict();
         globals.set_item("log", wrap_pyfunction!(log, module)?)?;
+        Self::add_venv_to_path(py);
 
         // monkey-patch signal.signal to be a no-op
         py.run(

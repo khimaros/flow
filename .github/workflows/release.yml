@@ -5,12 +5,64 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# a half-uploaded release must never be clobbered by a second run of the same
+# tag, so runs queue rather than cancel each other.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # resolves the version once and opens the draft, so the twelve build jobs
+  # below attach to an existing release instead of racing to create one.
+  prepare:
+    name: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      is_release: ${{ steps.meta.outputs.is_release }}
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # refuses a tag that disagrees with Cargo.toml, before anything builds.
+      # runnable locally: scripts/release-version.sh tag v0.6.0
+      - name: resolve version
+        id: meta
+        run: ./scripts/release-version.sh | tee -a "$GITHUB_OUTPUT"
+
+      # opened as a draft: the release only becomes visible once publish has
+      # confirmed every tarball landed. notes are the boilerplate below plus
+      # github's generated changelog, which it appends.
+      - name: open draft release
+        uses: softprops/action-gh-release@v3
+        if: steps.meta.outputs.is_release == 'true'
+        with:
+          draft: true
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          generate_release_notes: true
+          body: |
+            ## setup
+
+            - download and extract the tarball
+            - `cp .env.example .env`
+            - `$EDITOR .env`
+
+            ## run a workflow
+
+            - `./flow-cli ./workflows/uuid-echo.json`
+
+            ## launch the webui
+
+            - `./flow-server`
+
   build-macos:
     name: build macos (${{ matrix.arch }}, ${{ matrix.python }})
+    needs: prepare
     permissions:
       contents: write
     strategy:
@@ -23,17 +75,17 @@ jobs:
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: matrix.python != 'nopy'
         with:
           python-version: ${{ matrix.python }}
@@ -43,24 +95,33 @@ jobs:
 
       - name: bundle
         run: |
-          args="--platform darwin --arch ${{ matrix.arch }}"
-          [ "${{ matrix.python }}" = "nopy" ] && args="$args --no-python"
-          ./scripts/bundle-release.sh $args
+          set -- --platform darwin --arch "${{ matrix.arch }}"
+          if [ "${{ matrix.python }}" = "nopy" ]; then set -- "$@" --no-python; fi
+          ./scripts/bundle-release.sh "$@"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flow-macos-${{ matrix.arch }}-${{ matrix.python }}
           path: dist/*.tgz
 
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: attach to draft
+        uses: softprops/action-gh-release@v3
+        if: needs.prepare.outputs.is_release == 'true'
         with:
+          draft: true
           files: dist/*.tgz
 
   build-linux:
     name: build linux (${{ matrix.arch }}, ${{ matrix.python }})
+    needs: prepare
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.python == 'nopy' && 'debian:trixie' || format('python:{0}-trixie', matrix.python) }}
+    # a container job gets `sh`, not bash, whatever the image ships. saying so
+    # is what makes shellcheck hold the steps below to POSIX -- a bash array
+    # here is a syntax error that only shows up once a tag is already pushed.
+    defaults:
+      run:
+        shell: sh
     permissions:
       contents: write
     strategy:
@@ -81,7 +142,7 @@ jobs:
             curl build-essential pkg-config git ca-certificates \
             libssl-dev nodejs npm
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: mark workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -93,16 +154,50 @@ jobs:
 
       - name: bundle
         run: |
-          args="--platform linux --arch ${{ matrix.arch }}"
-          [ "${{ matrix.python }}" = "nopy" ] && args="$args --no-python"
-          ./scripts/bundle-release.sh $args
+          set -- --platform linux --arch "${{ matrix.arch }}"
+          if [ "${{ matrix.python }}" = "nopy" ]; then set -- "$@" --no-python; fi
+          ./scripts/bundle-release.sh "$@"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flow-linux-${{ matrix.arch }}-${{ matrix.python }}
           path: dist/*.tgz
 
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: attach to draft
+        uses: softprops/action-gh-release@v3
+        if: needs.prepare.outputs.is_release == 'true'
         with:
+          draft: true
           files: dist/*.tgz
+
+  # the draft stays a draft unless every tarball built, so a partial matrix
+  # leaves something to fix and re-run rather than a broken public release.
+  publish:
+    name: publish
+    needs: [prepare, build-macos, build-linux]
+    if: needs.prepare.outputs.is_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # naming permissions at all drops every scope not listed, and
+      # download-artifact needs this one to read the matrix's uploads
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: checksum the tarballs
+        run: |
+          cd dist
+          sha256sum -- *.tgz > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: false
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
+          make_latest: ${{ needs.prepare.outputs.prerelease == 'true' && 'false' || 'true' }}
+          files: dist/SHA256SUMS

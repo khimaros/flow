@@ -72,6 +72,10 @@ rules:
 
 required if any input uses `ui: "dynamic_select"` or `"dynamic_multi_select"`. returns an array of strings or `{value, label}` objects based on `input_name` and the (possibly partial) `inputs` object.
 
+`value` is what gets stored on the input. `label` is optional supplementary
+detail rendered dimmed beside it and matched by the search box; it is omitted
+from the row when it equals `value`.
+
 ## host globals
 
 - `console.log(msg)`: write to server log

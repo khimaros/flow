@@ -1,0 +1,9 @@
+# packages the shipped python user nodes import, installed into the project
+# venv by `make deps`. pinned, so a build is reproducible.
+#
+# meshtastic is deliberately absent: MeshtasticSend needs radio hardware to do
+# anything, and the package pulls in bleak, pyserial and protobuf. install it
+# yourself when you have a device:
+#
+#   uv pip install meshtastic
+lxml==6.1.3

@@ -1,4 +1,8 @@
-from lxml import etree, html
+LXML_MISSING = (
+    "XmlSelect needs the lxml package: install it into the interpreter flow "
+    "runs (e.g. `pip install lxml`, or `uv pip install --python \"$(mise which "
+    "python)\" lxml`)"
+)
 
 
 def spec():
@@ -51,6 +55,14 @@ def execute(inputs):
 
     if not content or not query:
         return {"matches": [], "count": 0}
+
+    # imported here, not at module scope: a top-level import of a package that
+    # is not installed fails the whole node load, so the node vanishes from the
+    # registry instead of saying what is wrong. meshtastic_send does the same.
+    try:
+        from lxml import etree, html
+    except ImportError as e:
+        raise RuntimeError(LXML_MISSING) from e
 
     if strict:
         doc = etree.fromstring(content.encode("utf-8"))

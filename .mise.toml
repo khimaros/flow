@@ -1,5 +1,13 @@
 [tools]
 node = "22.21.1"
 npm = "11.13.0"
-#python = "3.13.9"
+python = "3.13.9"
 rust = "1.90.0"
+
+# the shipped python user nodes need third-party packages (XmlSelect needs
+# lxml), and the pinned toolchain is shared with every other project on this
+# machine, so they go in a project venv instead. mise creates and activates it;
+# `make deps` installs requirements-nodes.txt into it, and flow picks it up from
+# VIRTUAL_ENV -- an embedded interpreter reads no pyvenv.cfg of its own.
+[env]
+_.python.venv = { path = ".venv", create = true }
