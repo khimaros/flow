@@ -1,16 +1,15 @@
 # flow
 
 a visual, node-based workflow engine with native CLI integration
-and user nodes in Python, Typescript, and Rhai
+and user nodes in Python, Typescript, and Rhai. the general purposeness
+of n8n and the design sensibility of ComfyUI.
 
-chain together LLMs, shell commands,
-HTTP requests, scripts, web search, audio, and images by wiring up typed
-nodes on a canvas. inspired by comfyui, written in rust with a react +
-reactflow frontend.
+chain together LLMs, shell commands, HTTP requests, scripts, web search,
+audio, and images by wiring up typed nodes on a canvas.
 
 build a graph, hit **run**, and flow walks the DAG, caches each node by
 the hash of its inputs, streams partial output as it arrives, and shows
-you exactly what every step produced.
+what every step produced.
 
 ![screenshot](docs/screenshot.png)
 
@@ -41,7 +40,7 @@ OPENAI_API_BASE=http://localhost:8080/v1 ./flow-server
 each `py<ver>` build is linked against a specific cpython minor version.
 flow embeds the interpreter and links against `libpython<ver>` at
 startup, so the minor version must match what's available on your
-system — a `py3.12` build will fail to start on a host that only has
+system -- a `py3.12` build will fail to start on a host that only has
 python 3.13 installed. pick the build matching your system's
 `python3 --version`, install a matching python, or use the `nopy`
 release, which drops `.py` user-node support entirely and has no python
@@ -53,10 +52,10 @@ prefer to build from source? jump to [building from source](#building-from-sourc
 
 - **local-first, single binary.** `flow-server` is a self-contained rust
   binary that serves both the HTTP API and the UI (the react build is
-  embedded at compile time via `rust-embed`). no telemetry, no cloud
-  accounts, fully offline by default.
+  embedded at compile time via `rust-embed`). offline by default, with
+  no telemetry or cloud account.
 - **bring your own LLM.** talks to anything that speaks the openai HTTP
-  API — `llama.cpp`, `llama-swap`, `ollama`, `vllm`, or the real openai.
+  API -- `llama.cpp`, `llama-swap`, `ollama`, `vllm`, or the real openai.
   set `OPENAI_API_BASE` and the bundled LLM/STT/TTS/TTI nodes pick it up
   automatically.
 - **content-addressed caching.** every node's output is hashed by its
@@ -66,22 +65,20 @@ prefer to build from source? jump to [building from source](#building-from-sourc
   generation, `ShellCommand`, HTTP SSE) emit partial output that
   propagates through downstream nodes and updates in the UI live.
 - **two ways to drive it.**
-  - **web UI** — drag-and-drop canvas with an interactive node browser,
+  - **web UI** -- drag-and-drop canvas with an interactive node browser,
     keyboard shortcuts, dark/light/system themes, a job queue, and
     inline result viewers (markdown, JSON, image, audio).
-  - **`flow-cli`** — run any saved workflow from the command line, pipe
+  - **`flow-cli`** -- run any saved workflow from the command line, pipe
     stdin into a `Read` node, override input values with `--set`, or run
     a single node with `--node`.
 - **hackable nodes.** drop a file into `user_nodes/` and flow picks it
   up on next start:
-  - `.rhai` — rhai scripting (sandboxed, baked into the binary).
-  - `.py` — full cpython via pyo3.
-  - `.ts` — typescript via the embedded boa engine.
-  - `.json` — declarative compositions of existing nodes, no code at all.
+  - `.rhai` -- rhai scripting (sandboxed, baked into the binary).
+  - `.py` -- full cpython via pyo3.
+  - `.ts` -- typescript via the embedded boa engine.
+  - `.json` -- declarative compositions of existing nodes, no code at all.
 
 ## builtin nodes
-
-right out of the box you get:
 
 | category   | nodes                                                                  |
 |------------|------------------------------------------------------------------------|
@@ -100,7 +97,7 @@ node and a couple of declarative compositions (`SpeechToImage`,
 every input on every node can be set via environment variable using the
 auto-convention `FLOW_<NODE_TYPE>_<INPUT_NAME>` (all uppercase, special
 characters replaced with underscores). some nodes also define shorter
-explicit aliases — for example, the openai nodes accept `OPENAI_API_BASE`
+explicit aliases -- for example, the openai nodes accept `OPENAI_API_BASE`
 and `OPENAI_API_KEY`.
 
 resolution priority: **user-set value > `FLOW_<NODE>_<INPUT>` > alias env var > default.**
@@ -109,7 +106,7 @@ the more-specific auto-convention var always wins over a shared alias,
 so you can set `OPENAI_API_BASE` globally and override a single node with
 `FLOW_OPENAI_LLM_API_BASE`.
 
-the openai nodes read environment variables at runtime — set these before
+the openai nodes read environment variables at runtime -- set these before
 starting the server or CLI:
 
 | variable           | purpose                                              | default                     |
@@ -124,7 +121,7 @@ the `model` dropdown on the openai nodes lists models fetched from the
 server, filtered to those whose input/output modalities suit the node. when
 the server advertises llama-swap aliases, each alias is offered as its own
 row at the top of the list, labelled with the model id it currently points
-at — picking the alias keeps the indirection, so the workflow follows the
+at -- picking the alias keeps the indirection, so the workflow follows the
 alias when you re-point it.
 
 the `voice` dropdown on `OpenAI_TTS` prefers the presets the server publishes
@@ -172,7 +169,7 @@ OPENAI_API_BASE=https://api.openai.com/v1 OPENAI_API_KEY=sk-... make start
   [`llama-swap`](https://github.com/mostlygeek/llama-swap),
   [`ollama`](https://ollama.com), `vllm`. point flow at it with
   `OPENAI_API_BASE`.
-- *optional:* python 3 (for `.py` user nodes — enabled by default but
+- *optional:* python 3 (for `.py` user nodes -- enabled by default but
   can be turned off via cargo features).
 
 ### build
@@ -187,7 +184,7 @@ make build
 `make deps` installs the UI dependencies from `ui/package-lock.json`, the
 playwright browser used by the UI tests, the rust crates, and the python
 packages the shipped `.py` nodes import (`requirements-nodes.txt`, into
-`.venv` — `XmlSelect` needs `lxml`). run it after a fresh clone and whenever
+`.venv` -- `XmlSelect` needs `lxml`). run it after a fresh clone and whenever
 the lockfiles change.
 
 flow adds that venv to the embedded interpreter's path itself, since an
@@ -265,23 +262,23 @@ fortune | cargo run --bin flow-cli -- workflows/haiku-echo.json \
 
 ## bundled workflows
 
-the [`workflows/`](workflows) directory ships with a growing collection
-of examples covering most of the builtin nodes. a few highlights:
+the [`workflows/`](workflows) directory ships with examples covering most
+of the builtin nodes. a few highlights:
 
 | workflow            | what it shows                                                       |
 |---------------------|---------------------------------------------------------------------|
 | `shell-pipes`       | multi-stage shell pipelines built from `ShellCommand`, `Templatize`, `List`, and `Split`. |
 | `shell-stream`      | streaming stdout from a long-running shell command rendered live in `DisplayMarkdown`. |
-| `http-request`      | `HttpRequest` → `JsonQuery` → `Echo`, the canonical "talk to a JSON API" example. |
+| `http-request`      | `HttpRequest` -> `JsonQuery` -> `Echo`, the canonical "talk to a JSON API" example. |
 | `regexp-extract`    | pulling matches out of free-form text with `RegexpExtract`.         |
-| `read-echo`         | stdin → `Read` → `Echo` — the smallest interactive flow.            |
+| `read-echo`         | stdin -> `Read` -> `Echo`, the smallest interactive flow.           |
 | `uuid-echo`         | demonstrates a typescript user node (`UUID`) chained with `Echo`.   |
-| `haiku-echo`        | LLM prompt → `JsonQuery` → `Echo`. needs an openai-compatible backend. |
-| `fetch-summarize`   | web search → fetch → readability → LLM summary.                     |
-| `text-to-speech`    | text input → openai-compatible TTS → `DisplayAudio`.                |
-| `speech-to-image`   | microphone → STT → LLM rewrite → text-to-image → `DisplayImage`.    |
+| `haiku-echo`        | LLM prompt -> `JsonQuery` -> `Echo`. needs an openai-compatible backend. |
+| `fetch-summarize`   | web search -> fetch -> readability -> LLM summary.                  |
+| `text-to-speech`    | text input -> openai-compatible TTS -> `DisplayAudio`.              |
+| `speech-to-image`   | microphone -> STT -> LLM rewrite -> text-to-image -> `DisplayImage`. |
 | `declarative-s2s`   | speech-to-speech pipeline assembled entirely from declarative JSON. |
-| `stable-diffusion`  | random seed + prompt → text-to-image → `DisplayImage`.              |
+| `stable-diffusion`  | random seed + prompt -> text-to-image -> `DisplayImage`.            |
 | `mesh-quip`         | generate a one-liner with the LLM and broadcast it over meshtastic. |
 
 workflows that hit an LLM/STT/TTS/TTI endpoint will pick up
@@ -312,11 +309,11 @@ onto empty canvas to add a connected downstream node.
 drop a file into [`user_nodes/`](user_nodes) and restart the server. the
 existing examples are the best starting point:
 
-- `openai_llm.rhai` — full-featured rhai user node with streaming HTTP,
-  inputs with `env_var` overrides, and dynamic option fetching.
-- `meshtastic_send.py` — minimal python node showing the pyo3 surface.
-- `uuid.ts` — a tiny typescript node.
-- `speech_to_image.json` — a declarative composition that wires existing
+- `openai_llm.rhai` -- rhai user node with streaming HTTP, inputs with
+  `env_var` overrides, and dynamic option fetching.
+- `meshtastic_send.py` -- minimal python node showing the pyo3 surface.
+- `uuid.ts` -- a tiny typescript node.
+- `speech_to_image.json` -- a declarative composition that wires existing
   nodes together into a reusable unit, no code required.
 
 see [CONTRIBUTING.md](CONTRIBUTING.md) for the node interface contract
@@ -326,13 +323,13 @@ and the architecture overview.
 
 ```
 src/                # rust backend
-├── bin/            #   flow-server, flow-cli
-├── nodes/          #   builtin node implementations
-├── scripting/      #   rhai / python / typescript runtimes
-├── engine.rs       #   DAG scheduler + result cache
-├── graph.rs        #   workflow / node-instance types
-├── node.rs         #   the Node trait
-└── value.rs        #   dynamic Value type used on the wire
+  bin/              #   flow-server, flow-cli
+  nodes/            #   builtin node implementations
+  scripting/        #   rhai / python / typescript runtimes
+  engine.rs         #   DAG scheduler + result cache
+  graph.rs          #   workflow / node-instance types
+  node.rs           #   the Node trait
+  value.rs          #   dynamic Value type used on the wire
 
 ui/                 # react + vite + reactflow frontend
                     # (built into the server binary via rust-embed)

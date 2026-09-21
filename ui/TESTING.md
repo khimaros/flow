@@ -1,3 +1,9 @@
+# manual UI scenario
+
+this checklist is automated in `tests/manual_scenario.spec.ts`. walk it by hand
+against `make start` when changing canvas interaction, and keep the spec in
+step with any edits here.
+
 - right click canvas, verify context menu with node list appears
 - choose UUID node in menu, verify UUID node created
 - refresh page, verify UUID node still present on canvas

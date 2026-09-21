@@ -19,16 +19,18 @@ providing the pinned one.
 
 ## testing
 
-this project uses a mix of unit tests, integration tests, and end-to-end
-(e2e) tests.
+every test here is end-to-end: it drives the built binaries or the HTTP API
+from outside, so there are no rust unit tests to keep in step.
 
 - **`make precommit`**: runs linting and all tests. recommended before pushing.
-- **`make test`**: runs all e2e tests (API, CLI, UI, workflows).
+- **`make test`**: runs all e2e tests (API, CLI, UI, workflows, release).
 - **`make test-api-e2e`**: runs HTTP API tests using `tests/run_e2e.sh` and `hurl`.
 - **`make test-ui-e2e`**: runs UI tests using playwright (`ui/tests/`).
 - **`make test-cli-e2e`**: runs CLI tests.
 - **`make test-e2e`**: runs the shipped workflows in `workflows/` end to end
   (`tests/e2e/`, python).
+- **`make test-release`**: checks the tag guard described under
+  [cutting a release](#cutting-a-release).
 
 ### workflow e2e
 
@@ -110,16 +112,16 @@ and react frontend.
   `{"$node": "id", "$output": "field"}` syntax.
 - **`src/value.rs`**: dynamic `Value` enum (Null, Boolean, Integer, Float,
   String, Array, Object) used throughout the system.
-- **`src/nodes/`**: node implementations — add new nodes here and
+- **`src/nodes/`**: node implementations -- add new nodes here and
   register in `mod.rs` via `register_all()`.
 
 ### binaries
 
 - **`flow-server`** (`src/bin/flow-server.rs`): axum HTTP server with
   endpoints:
-  - `GET /api/nodes` — list available node types
-  - `POST /api/execute` — execute a workflow
-  - `GET/POST /api/workflows/{name}` — load/save workflows (stored in
+  - `GET /api/nodes` -- list available node types
+  - `POST /api/execute` -- execute a workflow
+  - `GET/POST /api/workflows/{name}` -- load/save workflows (stored in
     the data dir's `workflows/` as JSON)
 - **`flow-cli`** (`src/bin/flow-cli.rs`): CLI runner for saved workflow
   files.
@@ -147,11 +149,11 @@ and react frontend.
 the engine supports dynamic node creation via files placed in the
 `user_nodes/` directory. supported formats (all enabled by default):
 
-- **rhai** (`.rhai`) — sandboxed scripting baked into the rust binary.
+- **rhai** (`.rhai`) -- sandboxed scripting baked into the rust binary.
   fast and safe; the bundled `openai_*` nodes are written in rhai.
-- **python** (`.py`) — full cpython via pyo3.
-- **typescript** (`.ts`) — executed via the embedded boa engine.
-- **declarative** (`.json`) — compose existing nodes into a reusable
+- **python** (`.py`) -- full cpython via pyo3.
+- **typescript** (`.ts`) -- executed via the embedded boa engine.
+- **declarative** (`.json`) -- compose existing nodes into a reusable
   unit without writing any code.
 
 files in `user_nodes/` are automatically loaded on server startup.

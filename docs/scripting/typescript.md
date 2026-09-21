@@ -2,7 +2,7 @@
 
 a typescript user node is a `.ts` source file defining two top-level functions: `spec()` and `execute(inputs)`. optional: `get_options(input_name, inputs)`.
 
-scripts run inside an embedded boa engine — pure ECMAScript with a tiny host surface. there is no node.js, no DOM, no fetch, no filesystem, no external module loader. despite the `.ts` extension, type annotations are not enforced; treat it as plain JavaScript.
+scripts run inside an embedded boa engine: pure ECMAScript with a tiny host surface, without node.js, DOM, fetch, filesystem, or an external module loader. despite the `.ts` extension, type annotations are not enforced; treat it as plain javascript.
 
 ## llm output contract
 
@@ -66,9 +66,9 @@ rules:
 - `spec()` is pure; `execute()` may use the host functions below
 - use `inputs.name ?? default` rather than throwing on missing input
 - top-level code is limited to `function` declarations
-- no `import`, no `require`, no async/await runtime — execute is synchronous
+- no `import`, `require`, or async/await runtime -- execute is synchronous
 
-## get_options(input_name, inputs) — optional
+## get_options(input_name, inputs) -- optional
 
 required if any input uses `ui: "dynamic_select"` or `"dynamic_multi_select"`. returns an array of strings or `{value, label}` objects based on `input_name` and the (possibly partial) `inputs` object.
 
@@ -81,7 +81,7 @@ from the row when it equals `value`.
 - `console.log(msg)`: write to server log
 - `crypto.randomUUID()`: generate UUID v4
 
-no built-in HTTP, filesystem, or environment access from the typescript runtime — for those, prefer rhai or python user nodes.
+no built-in HTTP, filesystem, or environment access from the typescript runtime -- for those, prefer rhai or python user nodes.
 
 ## file inputs
 

@@ -41,7 +41,7 @@ Options:
 # (also: `flow-remote nodes <wf>` / `handles <wf> [pattern]` mirroring flow-cli)
 ```
 
-the interface mirrors flow-cli with two differences:
+the interface mirrors flow-cli with three differences:
 
 1. the positional argument is a workflow **name** (as known to the
    server) rather than a local file path

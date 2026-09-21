@@ -64,7 +64,7 @@ rules:
 - self-contained: no relative imports
 - top-level code is limited to imports and function definitions
 
-## get_options(input_name, inputs) — optional
+## get_options(input_name, inputs) -- optional
 
 required if any input uses `ui=dynamic_select`. returns a list of strings or `{"value", "label"}` dicts based on `input_name` and the (possibly partial) `inputs` dict.
 

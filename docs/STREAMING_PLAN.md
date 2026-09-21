@@ -1,6 +1,6 @@
 # streaming plan
 
-status: draft — captures the current state of flow's streaming support and the
+status: draft -- captures the current state of flow's streaming support and the
 work needed to let downstream nodes actually *consume* streams from sources
 like `openai_llm` and `openai_tts`. not yet scheduled; revisit once the
 qwen3-tts.cpp chunked vocoder lands (producing real progressive audio chunks).
@@ -9,7 +9,7 @@ qwen3-tts.cpp chunked vocoder lands (producing real progressive audio chunks).
 
 flow has three levels of streaming involvement:
 
-1. **source** — a node that produces streaming output calls
+1. **source** -- a node that produces streaming output calls
    `emit_partial_output(output_name, delta, accumulated)` from inside its
    `execute()`. this sends a `PartialOutput` event on the engine's execution
    event channel.
@@ -20,7 +20,7 @@ flow has three levels of streaming involvement:
    - the rhai host function `emit_output(name, delta)` is available for
      scripts that want to emit manually.
 
-2. **passthrough** — a node marked `is_stream_passthrough() = true` in its
+2. **passthrough** -- a node marked `is_stream_passthrough() = true` in its
    node trait. when a passthrough node sits downstream of a source, the
    engine's `propagate_partial_output` (engine.rs:1002-1055) forwards the
    `PartialOutput` event under the passthrough's own first output name, then
@@ -30,23 +30,23 @@ flow has three levels of streaming involvement:
    - the passthrough's `execute()` still runs exactly once, at the end, with
      the fully-accumulated value.
 
-3. **consumer** — a node that actually processes streaming data mid-flight.
+3. **consumer** -- a node that actually processes streaming data mid-flight.
    **does not exist.** every node's `execute()` is called once with its
    inputs fully resolved. there is no per-chunk invocation hook.
 
 ## what streaming delivers today
 
-- ✅ source → UI: text/audio-base64 appears live in the UI via the event
+- [x] source -> UI: text/audio-base64 appears live in the UI via the event
   channel (the frontend subscribes to `PartialOutput` events).
-- ✅ source → passthrough → UI: stream relays through passthroughs, still
+- [x] source -> passthrough -> UI: stream relays through passthroughs, still
   visible live in UI at each hop.
-- ❌ source → non-passthrough node (e.g. LLM → TTS, TTS → some processor):
+- [ ] source -> non-passthrough node (e.g. LLM -> TTS, TTS -> some processor):
   the downstream node waits for the source to finish and sees only the final
   accumulated value. no progressive execution.
 
 ## why this matters
 
-right now the gap is not visible because:
+the gap is not visible today because:
 - text streaming is fundamentally a UI-facing feature; users watch tokens
   appear, they don't chain LLM output into further nodes progressively.
 - TTS streaming is not yet useful end-to-end: qwen3-tts.cpp currently sends a
@@ -57,13 +57,13 @@ right now the gap is not visible because:
 once the TTS server emits progressive chunks, a natural child use case
 appears: an `AudioPlayer` node (or a `FilePipe` node) that starts playing
 / writing as bytes arrive instead of waiting for the full buffer. today
-that node cannot exist — its `execute()` would fire too late.
+that node cannot exist -- its `execute()` would fire too late.
 
 ## proposed scope levels
 
 three independent increments, roughly ordered by cost:
 
-### level 1 — declare streaming outputs in node specs (cheap)
+### level 1 -- declare streaming outputs in node specs (cheap)
 
 currently `openai_tts.rhai` emits `audio_base64` partial outputs but does
 not declare `audio_base64` as a formal output in its spec. downstream wiring
@@ -78,7 +78,7 @@ change:
 effect: downstream passthroughs can now be wired to the audio stream and
 relay it to the UI. no engine changes.
 
-### level 2 — expose `is_stream_passthrough` to rhai script specs (small)
+### level 2 -- expose `is_stream_passthrough` to rhai script specs (small)
 
 let scripted nodes declare themselves as stream-passthrough. required changes:
 - add `streaming_passthrough: bool` to the script `spec()` return map.
@@ -89,7 +89,7 @@ effect: users can build rhai-based formatters/filters that relay streams
 (e.g. a node that prefixes or decorates streaming text). still no
 per-chunk `execute()`; just relay.
 
-### level 3 — per-chunk consumer hook (big)
+### level 3 -- per-chunk consumer hook (big)
 
 introduce a new optional node trait method, e.g.:
 
@@ -108,16 +108,16 @@ call `execute_chunk` on each upstream `PartialOutput` event instead of
 waiting for the final `execute()`.
 
 open design questions:
-- does `execute_chunk` replace `execute()` or coexist? (probably coexist —
+- does `execute_chunk` replace `execute()` or coexist? (probably coexist --
   final `execute()` still fires with accumulated values so the node can flush
   / close / return outputs).
-- backpressure: can a slow consumer pause the source? today no — events are
+- backpressure: can a slow consumer pause the source? today no -- events are
   fire-and-forget on an mpsc channel. might need bounded channels or
   per-edge watermarks.
 - error propagation: how does a consumer error affect upstream production?
   most natural is to cancel the whole execution, matching current behavior.
 - UI/graph semantics: does a consumer edge look different from a normal
-  edge? probably yes — it should visually convey "this runs per chunk."
+  edge? probably yes -- it should visually convey "this runs per chunk."
 
 effect: real streaming-to-children. unblocks nodes like `AudioPlayer`,
 `FilePipe`, `StreamingWebhookPost`, etc.

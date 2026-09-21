@@ -2,7 +2,7 @@
 
 a rhai user node is a `.rhai` source file defining two top-level functions: `spec()` and `execute(inputs)`. optional: `get_options(input_name, inputs)`.
 
-rhai is a sandboxed scripting language baked into the rust binary — no external runtime, no filesystem or network access except via the host functions listed below.
+rhai is a sandboxed scripting language baked into the rust binary. there is no external runtime, and no filesystem or network access except via the host functions listed below.
 
 ## llm output contract
 
@@ -75,7 +75,7 @@ rules:
 - use `inputs.name ?? default` (null-coalesce) rather than throwing on missing input
 - top-level code is limited to function definitions
 
-## get_options(input_name, inputs) — optional
+## get_options(input_name, inputs) -- optional
 
 required if any input uses `ui: "dynamic_select"` or `"dynamic_multi_select"`. returns an array of strings or `#{value, label}` maps based on `input_name` and the (possibly partial) `inputs` map.
 

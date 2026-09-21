@@ -1,73 +1,32 @@
-# React + TypeScript + Vite
+# flow UI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+the react + vite + reactflow frontend for flow. `cargo build` embeds the
+contents of `dist/` into `flow-server` via `rust-embed`, so the server serves
+whatever this directory last built.
 
-Currently, two official plugins are available:
+## working here
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+run these from the repo root:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
+```bash
+make build-ui     # tsc -b && vite build, into dist/
+make start        # rebuild the UI, then run flow-server on port 3000
+make test-ui-e2e  # playwright specs in tests/, against a server on port 3001
+make lint         # eslint (with cargo clippy)
+make format       # prettier (with cargo fmt and black)
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+for UI-only iteration, `npx vite` serves with hot reload and proxies `/api` to
+a `flow-server` already listening on port 3000.
 
-```js
-// eslint.config.js
-import reactX from "eslint-plugin-react-x";
-import reactDom from "eslint-plugin-react-dom";
+## layout
 
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs["recommended-typescript"],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
 ```
+src/App.tsx             # canvas, execution, workflow load/save
+src/components/         # node components, sidebar, dialogs, result viewers
+tests/                  # playwright specs
+TESTING.md              # the manual scenario the specs mirror
+```
+
+see [../CONTRIBUTING.md](../CONTRIBUTING.md) for the architecture overview and
+for how to add the react component that goes with a new node type.
