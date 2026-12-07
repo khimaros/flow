@@ -349,6 +349,10 @@ make test-e2e     # run the shipped workflows against a mock openai server
 make lint         # cargo clippy + ui eslint
 make format       # cargo fmt + prettier + black
 make precommit    # lint + test, run before pushing
+make clean-build  # remove cargo output, the built ui and test results
+make clean-intermediates  # remove cargo output but the release binaries
+make clean-deps   # remove ui/node_modules and .venv
+make clean        # both of the above
 ```
 
 `make test-e2e` runs the workflows in [`workflows/`](workflows) end to end

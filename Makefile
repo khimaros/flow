@@ -14,6 +14,19 @@ endif
 VENV := $(if $(VIRTUAL_ENV),$(VIRTUAL_ENV),$(CURDIR)/.venv)
 export VIRTUAL_ENV := $(VENV)
 
+# what `make clean-build` takes: cargo's output, the built ui, playwright's
+# results and python's caches, which `make build` and `make test` make again
+# offline. NOT dist (the release bundles), workflows/.state (saved runs), or
+# .flow_cache.json and generated_assets (paid-for model output). no target
+# takes those.
+CLEAN_BUILD := target ui/dist ui/test-results ui/playwright-report
+# `make clean-intermediates`: target less the files at the top of each
+# release/ dir. the next build compiles every crate again
+CLEAN_INTERMEDIATES := target
+# `make clean-deps`: what `make deps` fetches again. playwright's browsers sit
+# in ~/.cache, shared with other repos, so they stay.
+CLEAN_DEPS := ui/node_modules .venv
+
 build: build-ui build-api
 .PHONY: build
 
@@ -93,3 +106,22 @@ format:
 	cargo fmt
 	black user_nodes/
 .PHONY: format
+
+clean-build:
+	rm -rf $(CLEAN_BUILD)
+	find . -name __pycache__ -not -path './.venv/*' -not -path './ui/node_modules/*' -prune -exec rm -rf {} +
+.PHONY: clean-build
+
+clean-intermediates:
+	for t in $(CLEAN_INTERMEDIATES); do [ ! -d $$t ] || { \
+		find $$t -regextype posix-extended ! -type d ! -name CACHEDIR.TAG \
+			\( -name '*.d' -o ! -regex "$$t/([^/]+/)?release/[^/]+" \) -delete && \
+		find $$t -mindepth 1 -type d -empty -delete; } || exit 1; done
+.PHONY: clean-intermediates
+
+clean-deps:
+	rm -rf $(CLEAN_DEPS)
+.PHONY: clean-deps
+
+clean: clean-build clean-deps
+.PHONY: clean

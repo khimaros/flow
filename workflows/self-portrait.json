@@ -19,7 +19,7 @@
         "height": null,
         "model": "",
         "negative_prompt": "",
-        "steps": 12,
+        "steps": null,
         "width": null
       },
       "skipCache": false,

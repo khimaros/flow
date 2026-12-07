@@ -94,22 +94,6 @@ fn spec() {
     };
 }
 
-// crispasr-style servers refuse to SPEAK as a cloned voice, not just to enrol
-// one, and name the missing field when they do. attesting on retry rather than
-// up front keeps a plain request plain: openai rejects unknown body params, so
-// sending this to every server would break the node's own default provider.
-fn speech_request(url, body, headers, options) {
-    let CONSENT_ATTESTATION = "operator attests to holding rights to the reference audio";
-
-    let response = http_request_sse("POST", url, body, headers, options);
-    if response.status == 400 && to_string(response.body).contains("consent_required") {
-        log("server requires a consent attestation for this voice, retrying: " + url);
-        body.consent_attestation = CONSENT_ATTESTATION;
-        response = http_request_sse("POST", url, body, headers, options);
-    }
-    return response;
-}
-
 fn execute(inputs) {
     let api_base = inputs.api_base;
     if api_base.len > 0 && api_base.sub_string(api_base.len - 1) == "/" {
@@ -176,10 +160,10 @@ fn execute(inputs) {
     // http_request_sse returns events for a real stream, or body_base64 when
     // the server ignores stream_format and replies with raw (binary) audio.
     let url = api_base + "/audio/speech";
-    let response = speech_request(url, sse_body, headers, options);
+    let response = http_request_sse("POST", url, sse_body, headers, options);
     if response.status != 200 {
         log("sse request failed (" + response.status + "): " + to_string(response.body) + ", trying upstream: " + upstream_url);
-        response = speech_request(upstream_url, sse_body, headers, options);
+        response = http_request_sse("POST", upstream_url, sse_body, headers, options);
     }
     if response.status != 200 {
         throw "TTS API Error " + response.status + ": " + to_string(response.body);

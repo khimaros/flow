@@ -11,6 +11,12 @@ make build
 
 # UI (react + typescript + vite)
 make build-ui
+
+# build output; cargo output but the release binaries; dependencies; both
+make clean-build
+make clean-intermediates
+make clean-deps
+make clean
 ```
 
 the toolchain versions are pinned in `.mise.toml`. pyo3 caps out at python

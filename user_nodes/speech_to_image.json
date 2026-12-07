@@ -74,9 +74,6 @@
         "size": { "width": 400.0, "height": 300.0 },
         "inputs": {
           "seed": -1,
-          "width": 512,
-          "height": 512,
-          "cfg_scale": 1,
           "negative_prompt": ""
         },
         "skipCache": false,

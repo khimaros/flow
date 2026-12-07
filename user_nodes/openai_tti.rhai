@@ -45,26 +45,22 @@ fn spec() {
             #{
                 name: "steps",
                 "type": "integer",
-                "default": 10,
-                description: "sampling steps"
+                description: "sampling steps (unset for the server default)"
             },
             #{
                 name: "cfg_scale",
                 "type": "float",
-                "default": 1.0,
-                description: "CFG scale"
+                description: "CFG scale (unset for the server default)"
             },
             #{
                 name: "width",
                 "type": "integer",
-                "default": 512,
-                description: "image width"
+                description: "image width (unset for the server default)"
             },
             #{
                 name: "height",
                 "type": "integer",
-                "default": 512,
-                description: "image height"
+                description: "image height (unset for the server default)"
             },
             #{
                 name: "seed",
@@ -96,14 +92,26 @@ fn execute(inputs) {
     // Format prompt with embedded parameters for stable-diffusion.cpp server
     // Ref: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/main.cpp
     // The server parses <sd_cpp_extra_args> JSON for advanced params
-    let extra_args = #{
-        cfg_scale: inputs.cfg_scale,
-	sample_params: #{
-            sample_steps: inputs.steps
-        },
-        width: inputs.width,
-        height: inputs.height
-    };
+    // unset sampling and size params stay out of the request so the server's
+    // own per-model defaults apply
+    let sample_params = #{};
+    if inputs.steps != () {
+        sample_params["sample_steps"] = inputs.steps;
+    }
+    if inputs.cfg_scale != () {
+        sample_params["guidance"] = #{ txt_cfg: inputs.cfg_scale };
+    }
+
+    let extra_args = #{};
+    if inputs.width != () {
+        extra_args["width"] = inputs.width;
+    }
+    if inputs.height != () {
+        extra_args["height"] = inputs.height;
+    }
+    if sample_params.len() > 0 {
+        extra_args["sample_params"] = sample_params;
+    }
 
     if inputs.negative_prompt != "" {
         extra_args["negative_prompt"] = inputs.negative_prompt;
@@ -122,9 +130,11 @@ fn execute(inputs) {
         model: inputs.model,
         prompt: full_prompt,
         n: 1,
-        size: inputs.width.to_string() + "x" + inputs.height.to_string(),
         response_format: "b64_json"
     };
+    if inputs.width != () && inputs.height != () {
+        body["size"] = inputs.width.to_string() + "x" + inputs.height.to_string();
+    }
 
     let options = #{
         timeout: 600,

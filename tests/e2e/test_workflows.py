@@ -202,11 +202,23 @@ def test_a_tool_call_with_a_duplicated_argument_key_still_dispatches():
         )
 
 
+def sd_extra_args(fake):
+    """the stable-diffusion.cpp params each image request tucked into its prompt."""
+    args = []
+    for c in fake.captures():
+        if "images/generations" in c["path"]:
+            prompt = c["body"]["prompt"]
+            start = prompt.index("<sd_cpp_extra_args>") + len("<sd_cpp_extra_args>")
+            args.append(json.loads(prompt[start : prompt.index("</sd_cpp_extra_args>")]))
+    return args
+
+
 def test_image_generation_writes_a_png():
     """stable-diffusion: the tti node decodes and saves real image bytes."""
     with fakeopenai.FakeOpenAI() as fake, flowe2e.Workspace() as ws:
         fake.set_default({"content": "a cat wearing a hat"})
-        run = ws.run(fake.base_url, "stable-diffusion.json")
+        tti = flowe2e.node_ids("stable-diffusion.json", "OpenAI_TTI")[0]
+        run = ws.run(fake.base_url, "stable-diffusion.json", sets=[f"{tti}/cfg_scale=4.5"])
         check("stable-diffusion runs", run.ok, run.output)
 
         pngs = run.assets(".png")
@@ -218,6 +230,12 @@ def test_image_generation_writes_a_png():
             any("images/generations" in p for p in flowe2e.captured_paths(fake)),
             flowe2e.captured_paths(fake),
         )
+        args = sd_extra_args(fake)
+        steps = [a.get("sample_params", {}).get("sample_steps") for a in args]
+        check("the workflow's pinned steps reach the server", steps == [12], args)
+        # sd.cpp reads cfg only from here; a top-level cfg_scale is ignored
+        cfg = [a.get("sample_params", {}).get("guidance", {}).get("txt_cfg") for a in args]
+        check("a set cfg reaches the server where sd.cpp reads it", cfg == [4.5], args)
 
 
 def test_text_to_speech_writes_audio():
@@ -310,16 +328,18 @@ def test_speech_to_image_chains_three_models():
         paths = flowe2e.captured_paths(fake)
         for want in ("audio/transcriptions", "chat/completions", "images/generations"):
             check(f"{want} was called", any(want in p for p in paths), paths)
+        # sampling and size are left unset here, so the model's own defaults apply
+        args = sd_extra_args(fake)
+        pinned = [a for a in args if a.keys() & {"cfg_scale", "sample_params", "width", "height"}]
+        check("unset sampling and size are left to the server", args and not pinned, args)
+        sizes = [c["body"].get("size") for c in fake.captures() if "images/generations" in c["path"]]
+        check("an unset size is not sent either", sizes == [None], sizes)
 
 
 def test_voice_clone_round_trip():
     """voice-clone: a sample is cloned, then spoken back through the new voice."""
     with fakeopenai.FakeOpenAI() as fake, flowe2e.Workspace() as ws:
         fake.set_default({"content": "the quick brown fox"})
-        # gate BOTH ends the way crispasr does: enrolment needs an attestation,
-        # and so does every later request that speaks as the enrolled voice. with
-        # the speech gate off, a node that attested only at upload time passes.
-        fake.behavior(require_voice_consent=True)
         wav = ws.wav()
         audio = flowe2e.node_ids("voice-clone.json", "AudioInput")[0]
         run = ws.run(
@@ -334,8 +354,11 @@ def test_voice_clone_round_trip():
         check("a voice was created", paths.count("/v1/voices") >= 1, paths)
         check("speech was synthesized", any("audio/speech" in p for p in paths), paths)
         speech = [c for c in fake.captures() if "audio/speech" in c["path"]]
+        # speaking as a clone is gated too, but that attestation is the HOST's:
+        # the proxy injects it into the json body, and openai rejects unknown
+        # params, so the node keeps the speech request plain.
         attested = [c for c in speech if "consent_attestation" in json.dumps(c["body"])]
-        check("speech attested consent for the cloned voice", attested, paths)
+        check("speech leaves the consent attestation to the proxy", not attested, attested)
         # a wav-backed clone is prefilled with reference AUDIO; without the
         # matching transcript the backend has nothing to condition on and
         # synthesizes empty audio.
@@ -364,7 +387,6 @@ def test_voice_clone_reruns_over_an_existing_voice():
     than fail on its own choice -- otherwise a workflow runs exactly once."""
     with fakeopenai.FakeOpenAI() as fake, flowe2e.Workspace() as ws:
         fake.set_default({"content": "the quick brown fox"})
-        fake.behavior(require_voice_consent=True)
         wav = ws.wav()
         audio = flowe2e.node_ids("voice-clone.json", "AudioInput")[0]
         sets = [f"{audio}/audio_data={wav}"]
