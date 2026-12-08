@@ -15,7 +15,7 @@
         "api_base": "",
         "input": "The past is just a story we tell ourselves.",
         "instructions": "",
-        "model": "qwen3-tts-1.7b-base:Q8_0",
+        "model": "tts-clone-1",
         "response_format": "wav",
         "speed": null,
         "temperature": null
@@ -50,7 +50,7 @@
         "height": 990.0
       },
       "inputs": {
-        "model": "qwen3-tts-1.7b-base:Q8_0",
+        "model": "tts-clone-1",
         "name": "recorded"
       },
       "skipCache": false,
@@ -99,7 +99,9 @@
         "width": 360.0,
         "height": 990.0
       },
-      "inputs": {},
+      "inputs": {
+        "model": "stt-1"
+      },
       "skipCache": false,
       "bypassed": false
     },
@@ -133,7 +135,7 @@
         "height": 210.0
       },
       "inputs": {
-        "message": "an 80 year old man with a thick southern drawl"
+        "message": "an old man from the countryside with a deep gravelly voice"
       },
       "skipCache": false,
       "bypassed": false
@@ -150,9 +152,9 @@
         "height": 990.0
       },
       "inputs": {
-        "model": "qwen3-tts-1.7b-voicedesign:Q8_0",
+        "model": "tts-design-1",
         "response_format": "wav",
-        "voice": "default"
+        "voice": ""
       },
       "skipCache": false,
       "bypassed": false
@@ -201,7 +203,7 @@
         "height": 990.0
       },
       "inputs": {
-        "model": "qwen3-tts-1.7b-base:Q8_0",
+        "model": "tts-clone-1",
         "name": "designed"
       },
       "skipCache": false,
@@ -221,9 +223,8 @@
       "inputs": {
         "input": "I just love spending time on the farm.",
         "language": "",
-        "model": "qwen3-tts-1.7b-base:Q8_0",
-        "response_format": "wav",
-        "voice": "designed"
+        "model": "tts-clone-1",
+        "response_format": "wav"
       },
       "skipCache": false,
       "bypassed": false
@@ -256,7 +257,7 @@
       },
       "inputs": {
         "channels": 1,
-        "max_seconds": 10,
+        "max_seconds": 45,
         "sample_rate": 24000
       },
       "skipCache": false,
@@ -396,6 +397,13 @@
       "sourceHandle": "audio",
       "target": "audioconvert_ref",
       "targetHandle": "audio"
+    },
+    {
+      "id": "e-openai_voice_clone_58dd83a3-voice_id-openai_tts_98253aaf-voice",
+      "source": "openai_voice_clone_58dd83a3",
+      "sourceHandle": "voice_id",
+      "target": "openai_tts_98253aaf",
+      "targetHandle": "voice"
     }
   ],
   "forceRun": false,
