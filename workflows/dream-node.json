@@ -29,7 +29,7 @@
         "height": 1110.0
       },
       "inputs": {
-        "prompt": "write a DynamicUserNode to reverse a string. input (text: string — the input string to reverse), output (reversed: string — the input with its characters in reverse order). write just the code with no fences or prose."
+        "prompt": "write a DynamicUserNode to reverse a string. input (text: string -- the input string to reverse), output (reversed: string -- the input with its characters in reverse order). write just the code with no fences or prose."
       },
       "skipCache": false,
       "bypassed": false

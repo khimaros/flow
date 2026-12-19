@@ -926,7 +926,7 @@ function AppInner() {
             ),
           );
           // only record the cache key once the metadata has actually been
-          // applied — otherwise a cancelled effect (common during workflow
+          // applied -- otherwise a cancelled effect (common during workflow
           // load when nodes/state churn) would record the key without
           // updating data.metadata, permanently blocking the refetch.
           lastSpecKeyRef.current.set(node.id, key);

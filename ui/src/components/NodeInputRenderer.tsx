@@ -48,7 +48,7 @@ export const renderInputControl = (
   const isPassword = "Password" in input.ui_component;
   // placeholder priority: env value > default value > <unset>
   const placeholder = usingEnvValue
-    ? (isPassword ? "•".repeat(String(input.env_value).length) : String(input.env_value))
+    ? (isPassword ? "*".repeat(String(input.env_value).length) : String(input.env_value))
     : inputEmpty
       ? (input.default != null && String(input.default) !== "" ? String(input.default) : "<unset>")
       : undefined;
@@ -121,7 +121,7 @@ export const renderInputControl = (
           );
         }
       } catch {
-        // ignore — treat as empty selection
+        // ignore -- treat as empty selection
       }
     }
     return (

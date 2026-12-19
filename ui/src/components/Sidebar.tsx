@@ -174,7 +174,6 @@ export const Sidebar = ({
       return;
     }
     prevCloseMenuSignalRef.current = closeMenuSignal;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setContextMenu(null);
   }, [closeMenuSignal]);
 

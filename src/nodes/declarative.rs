@@ -395,7 +395,7 @@ impl Node for DeclarativeNode {
 
         let mut inner_workflow = self.definition.implementation.clone();
 
-        // map Inputs — only forward non-empty values so the inner engine
+        // map inputs -- only forward non-empty values so the inner engine
         // can apply its own env var overrides and defaults for unmapped inputs
         for spec in &self.definition.inputs {
             if let Some(val) = inputs.get(&spec.name) {

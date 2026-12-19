@@ -178,7 +178,7 @@ test.describe("Node Execution and Highlighting", () => {
     // 6. create a new workflow (confirms unsaved changes dialog)
     await flowPage.createNewWorkflow({ ignoreUnsaved: true });
 
-    // 7. open the saved workflow — should have the original UUID
+    // 7. open the saved workflow -- should have the original UUID
     await flowPage.loadWorkflowAndVerify("state-persist-test", [
       "UUID",
       "Echo",

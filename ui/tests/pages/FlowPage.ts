@@ -1346,7 +1346,7 @@ export class FlowPage {
    */
   async runWorkflowAndExpectCached() {
     await this.runWorkflow();
-    // check cached and completed concurrently — the cached glow is transient
+    // check cached and completed concurrently -- the cached glow is transient
     // (1500ms) and may expire if we check states sequentially
     await Promise.all([
       expect(

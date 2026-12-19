@@ -5,7 +5,7 @@ import { FlowPage } from "./pages/FlowPage";
 // options carry a label (the node title) distinct from the value (node name).
 const TOOLS_TRIGGER =
   'div[title="node types to expose to the model as callable tools"] + div button.nodrag:not(.toolbar-btn)';
-const SEARCH = "search…";
+const SEARCH = "search...";
 // the popup is portaled to document.body
 const POPUP = "body > div.nodrag.nowheel";
 

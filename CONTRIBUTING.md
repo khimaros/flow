@@ -68,33 +68,40 @@ in `ui/` before `cargo build` to include UI changes.
 
 ## cutting a release
 
-`.github/workflows/release.yml` publishes on a `v*` tag. the tag is the
-trigger, but `scripts/bundle-release.sh` names tarballs from `Cargo.toml`, so
-the two have to agree:
+`.github/workflows/release.yml` publishes on a `vX.Y.Z` (or prerelease
+`vX.Y.Z-rc1`) tag. the tag must match `Cargo.toml` -- both `--version`
+(`CARGO_PKG_VERSION`) and `scripts/bundle-release.sh` read from `Cargo.toml`,
+and `prepare` fails fast if the tag disagrees:
 
 ```bash
-# 1. bump Cargo.toml, commit, and check the guard agrees before tagging
-scripts/release-version.sh tag v0.6.0
+# 1. bump Cargo.toml and Cargo.lock (defaults to minor, patch -> 0; file-only)
+make bump                         # or LEVEL=patch|minor|major, VERSION=X.Y.Z
 
-# 2. tag and push
-git tag v0.6.0 && git push origin v0.6.0
+# 2. verify the tag guard and precommit checks
+scripts/release-version.sh tag v0.6.0
+make precommit
+
+# 3. commit, tag, and push (exact command printed by `make bump`)
+git commit -am "release v0.6.0" && git tag v0.6.0 && git push && git push origin v0.6.0
 ```
 
-a tag that disagrees with `Cargo.toml` fails the `prepare` job in about twenty
-seconds, before any build starts. `make test-release` covers that guard.
+a malformed tag or version mismatch fails the `prepare` job before any build
+starts. `make test-release` covers `scripts/release-version.sh`,
+`scripts/bump.py`, and the release workflow checks.
 
 the run then goes:
 
-- **prepare** resolves the version and opens a *draft* release, whose notes are
-  a setup preamble plus github's generated changelog.
-- **build-macos** / **build-linux** build the twelve tarballs in parallel and
-  attach each one to the draft as it finishes.
-- **publish** adds `SHA256SUMS` and flips the draft public.
+- **prepare** validates the tag and resolves release metadata.
+- **build-macos** / **build-linux** build the twelve tarballs in parallel using
+  the pinned toolchain from `.mise.toml` and upload them as workflow artifacts.
+- **publish** runs only once every matrix job succeeds, generates sorted
+  `SHA256SUMS`, creates a draft release with all assets via `gh release`, and
+  flips the draft public.
 
-so the release only becomes visible once every tarball is on it. if a build
-fails the draft stays a draft: fix it and re-run, or publish it by hand from
-the releases page. a tag with a suffix (`v0.6.0-rc1`) is marked a prerelease
-and does not become `latest`.
+so the release only becomes visible once every tarball and `SHA256SUMS` have
+landed. if a build fails, no release is created; fix it and re-run the failed
+job. a tag with a suffix (`v0.6.0-rc1`) is marked a prerelease and does not
+become `latest`.
 
 `workflow_dispatch` on a branch runs the same builds and uploads them as run
 artifacts without touching releases, which is the way to smoke-test a change to

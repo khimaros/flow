@@ -12,9 +12,9 @@
 # is_release=false so a branch build still produces artifacts, just no release.
 #
 # a tag that disagrees with Cargo.toml is an error. bundle-release.sh names
-# tarballs from Cargo.toml, so letting the two drift would publish
-# flow-0.5.0-*.tgz under a v0.6.0 release. set CARGO_MANIFEST to point at a
-# different manifest (the tests do this).
+# tarballs from Cargo.toml and --version uses CARGO_PKG_VERSION, so both must
+# stay in sync with the pushed tag. set CARGO_MANIFEST to point at a different
+# manifest (the tests do this).
 
 set -euo pipefail
 
@@ -41,7 +41,7 @@ VERSION="${REF_NAME#v}"
 CARGO_VERSION="$(grep -m1 '^version' "$MANIFEST" | sed -E 's/.*"([^"]+)".*/\1/')"
 
 [[ "$VERSION" == "$CARGO_VERSION" ]] \
-    || die "tag $REF_NAME does not match version $CARGO_VERSION in Cargo.toml -- bump Cargo.toml, commit, then move the tag"
+    || die "tag $REF_NAME does not match version $CARGO_VERSION in Cargo.toml -- run \`make bump VERSION=$VERSION\`, commit, then move the tag"
 
 # a prerelease carries a suffix, eg v0.6.0-rc1
 if [[ "$VERSION" == *-* ]]; then PRERELEASE=true; else PRERELEASE=false; fi

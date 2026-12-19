@@ -262,7 +262,7 @@ fi
 rm -f "$SAVE_TMP" "$SAVE_DIR/.state/$(basename "$SAVE_TMP")"
 rmdir "$SAVE_DIR/.state" 2>/dev/null || true
 
-# test 23: dynamic user node — handles/lint resolve dynamic ports
+# test 23: dynamic user node -- handles/lint resolve dynamic ports
 # from literal code on the node (no upstream state required).
 echo "test 23: dynamic user node (literal code)..."
 OUTPUT=$($CLI_BIN handles test_workflows/dynamic-user-node.json dynamicusernode_aaaaaaaa 2>&1)
@@ -289,7 +289,7 @@ else
     exit 1
 fi
 
-# test 24: dynamic user node with wired code input — lint should NOT
+# test 24: dynamic user node with wired code input -- lint should NOT
 # flag the dynamic edges as unknown handles even when no saved state
 # is available (the dynamic spec can't be resolved statically; the
 # linter must skip validation rather than report false positives).

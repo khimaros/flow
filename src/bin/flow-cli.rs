@@ -422,7 +422,7 @@ fn validate_pipe_handles(
 
 const BOX_MIN_INNER_WIDTH: usize = 48;
 const BOX_DEFAULT_INNER_WIDTH: usize = 68;
-// box chrome: "│ " + " │" = 4 chars
+// box chrome: "| " + " |" = 4 chars
 const BOX_CHROME: usize = 4;
 
 fn terminal_width() -> usize {
@@ -848,7 +848,7 @@ fn run_handles(args: &HandlesArgs) -> anyhow::Result<()> {
 
     let max_term = total_inner_width();
     // pattern semantics: with * or ?, glob match. otherwise, accept any
-    // unambiguous prefix (exact match wins) — same shape as --set / --stdin.
+    // unambiguous prefix (exact match wins) -- same shape as --set / --stdin.
     let has_glob = args.pattern.contains('*') || args.pattern.contains('?');
     let matched: Vec<_> = if has_glob {
         workflow

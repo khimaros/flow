@@ -11,7 +11,7 @@ const UI_COMPONENT_HEIGHTS: Record<string, number> = {
   DynamicSelect: 30,
   AudioRecorder: 80, // Canvas (40px) + controls (40px)
   BooleanSelect: 30,
-  ListEditor: 140, // editable: ~3–4 rows + add-row + gaps
+  ListEditor: 140, // editable: ~3-4 rows + add-row + gaps
 };
 
 // when a list input is wired from an upstream output, the control renders in

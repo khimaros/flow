@@ -462,7 +462,7 @@ fn execute(inputs) {
         // turns as they complete (mirrors how tool_calls streams below).
         emit_output_value("messages", messages);
 
-        // terminal turn: no tool calls — this is the final answer.
+        // terminal turn: no tool calls -- this is the final answer.
         if turn.tool_calls.len == 0 {
             final_content = turn.content;
             final_thinking = turn.thinking;

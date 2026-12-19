@@ -51,6 +51,15 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
     left: number;
     width: number;
   } | null>(null);
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setSearch(initialSearch);
+    } else {
+      setPopupRect(null);
+    }
+  }
   const popupRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   // ref-callback approach for auto-focus: a useEffect on [open] races with
@@ -81,10 +90,7 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
   // measure synchronously before paint so the popup never shows at a stale
   // position from the previous open.
   useLayoutEffect(() => {
-    if (!open) {
-      setPopupRect(null);
-      return;
-    }
+    if (!open) return;
     updatePopupRect();
   }, [open, updatePopupRect, viewport.x, viewport.y, viewport.zoom]);
 
@@ -118,16 +124,10 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
     };
   }, [open, onClose, triggerRef]);
 
-  // reset search + request focus on each open. actual focusing happens in
-  // setSearchRef once the input element actually mounts.
+  // request focus on each open. actual focusing happens in setSearchRef once
+  // the input element actually mounts.
   useEffect(() => {
-    if (open) {
-      setSearch(initialSearch);
-      wantFocusRef.current = true;
-    } else {
-      wantFocusRef.current = false;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    wantFocusRef.current = open;
   }, [open]);
 
   const filteredOptions = useMemo(() => {
@@ -200,7 +200,7 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
           type="text"
           className="nodrag"
           value={search}
-          placeholder="search…"
+          placeholder="search..."
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleSearchKeyDown}
           style={{
@@ -228,16 +228,16 @@ export const DynamicOptionsPopup: React.FC<DynamicOptionsPopupProps> = ({
         {options.length === 0 ? (
           <div style={{ opacity: 0.6, padding: "4px 2px" }}>
             {loading
-              ? "loading…"
+              ? "loading..."
               : error
                 ? `error: ${error}`
-                : "no options available — click refresh"}
+                : "no options available -- click refresh"}
           </div>
         ) : filteredOptions.length === 0 ? (
           <div style={{ opacity: 0.6, padding: "4px 2px" }}>
             no matches
             {mode === "single" && onAcceptSearchText && search.length > 0
-              ? " — press Enter to use as custom value"
+              ? " -- press Enter to use as custom value"
               : ""}
           </div>
         ) : (

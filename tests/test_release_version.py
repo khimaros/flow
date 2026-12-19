@@ -60,7 +60,7 @@ def test_mismatched_tag():
     proc = run("tag", "v0.6.0", version="0.5.0")
     check("exits non-zero", proc.returncode != 0, proc.returncode)
     check("names both versions", "0.6.0" in proc.stderr and "0.5.0" in proc.stderr, proc.stderr)
-    check("says what to do", "bump Cargo.toml" in proc.stderr, proc.stderr)
+    check("says what to do", "make bump" in proc.stderr, proc.stderr)
     check("emits no outputs", "is_release=true" not in proc.stdout, proc.stdout)
 
 

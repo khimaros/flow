@@ -2,8 +2,12 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 # a half-uploaded release must never be clobbered by a second run of the same
 # tag, so runs queue rather than cancel each other.
@@ -13,58 +17,39 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  MISE_AUTO_INSTALL: "0"
 
 jobs:
-  # resolves the version once and opens the draft, so the twelve build jobs
-  # below attach to an existing release instead of racing to create one.
+  # validates the tag format and resolves release metadata before any matrix
+  # job starts.
   prepare:
     name: prepare
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     outputs:
       is_release: ${{ steps.meta.outputs.is_release }}
       version: ${{ steps.meta.outputs.version }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # refuses a tag that disagrees with Cargo.toml, before anything builds.
+      # refuses a tag that disagrees with Cargo.toml before anything builds.
       # runnable locally: scripts/release-version.sh tag v0.6.0
-      - name: resolve version
+      - name: validate tag and check Cargo.toml version
         id: meta
-        run: ./scripts/release-version.sh | tee -a "$GITHUB_OUTPUT"
-
-      # opened as a draft: the release only becomes visible once publish has
-      # confirmed every tarball landed. notes are the boilerplate below plus
-      # github's generated changelog, which it appends.
-      - name: open draft release
-        uses: softprops/action-gh-release@v3
-        if: steps.meta.outputs.is_release == 'true'
-        with:
-          draft: true
-          prerelease: ${{ steps.meta.outputs.prerelease }}
-          generate_release_notes: true
-          body: |
-            ## setup
-
-            - download and extract the tarball
-            - `cp .env.example .env`
-            - `$EDITOR .env`
-
-            ## run a workflow
-
-            - `./flow-cli ./workflows/uuid-echo.json`
-
-            ## launch the webui
-
-            - `./flow-server`
+        run: |
+          ./scripts/release-version.sh | tee -a "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            tag_ver="${GITHUB_REF_NAME#v}"
+            pkg_ver="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+            if [[ "$pkg_ver" != "$tag_ver" ]]; then
+              echo "Cargo.toml version ($pkg_ver) != tag ($GITHUB_REF_NAME)" >&2
+              exit 1
+            fi
+          fi
 
   build-macos:
     name: build macos (${{ matrix.arch }}, ${{ matrix.python }})
     needs: prepare
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -75,17 +60,13 @@ jobs:
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/setup-node@v7
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
+          install_args: rust node npm
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.python != 'nopy'
         with:
           python-version: ${{ matrix.python }}
@@ -99,17 +80,11 @@ jobs:
           if [ "${{ matrix.python }}" = "nopy" ]; then set -- "$@" --no-python; fi
           ./scripts/bundle-release.sh "$@"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flow-macos-${{ matrix.arch }}-${{ matrix.python }}
           path: dist/*.tgz
-
-      - name: attach to draft
-        uses: softprops/action-gh-release@v3
-        if: needs.prepare.outputs.is_release == 'true'
-        with:
-          draft: true
-          files: dist/*.tgz
+          if-no-files-found: error
 
   build-linux:
     name: build linux (${{ matrix.arch }}, ${{ matrix.python }})
@@ -122,8 +97,6 @@ jobs:
     defaults:
       run:
         shell: sh
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -140,14 +113,16 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             curl build-essential pkg-config git ca-certificates \
-            libssl-dev nodejs npm
+            libssl-dev xz-utils
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: mark workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: rust node npm
 
       - name: install ui deps
         run: cd ui && npm ci
@@ -158,20 +133,14 @@ jobs:
           if [ "${{ matrix.python }}" = "nopy" ]; then set -- "$@" --no-python; fi
           ./scripts/bundle-release.sh "$@"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flow-linux-${{ matrix.arch }}-${{ matrix.python }}
           path: dist/*.tgz
+          if-no-files-found: error
 
-      - name: attach to draft
-        uses: softprops/action-gh-release@v3
-        if: needs.prepare.outputs.is_release == 'true'
-        with:
-          draft: true
-          files: dist/*.tgz
-
-  # the draft stays a draft unless every tarball built, so a partial matrix
-  # leaves something to fix and re-run rather than a broken public release.
+  # runs only after every matrix job succeeds, uploading all tarballs and
+  # SHA256SUMS into a draft before flipping the release public.
   publish:
     name: publish
     needs: [prepare, build-macos, build-linux]
@@ -183,21 +152,67 @@ jobs:
       # download-artifact needs this one to read the matrix's uploads
       actions: read
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
 
-      - name: checksum the tarballs
+      - name: write checksums
+        working-directory: dist
         run: |
-          cd dist
-          sha256sum -- *.tgz > SHA256SUMS
+          LC_ALL=C sha256sum -- *.tgz > SHA256SUMS
           cat SHA256SUMS
 
-      - name: publish release
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: false
-          prerelease: ${{ needs.prepare.outputs.prerelease }}
-          make_latest: ${{ needs.prepare.outputs.prerelease == 'true' && 'false' || 'true' }}
-          files: dist/SHA256SUMS
+      - name: publish github release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          notes="$(cat <<'EOF'
+          ## setup
+
+          - download and extract the tarball
+          - `cp .env.example .env`
+          - `$EDITOR .env`
+
+          ## run a workflow
+
+          - `./flow-cli ./workflows/uuid-echo.json`
+
+          ## launch the webui
+
+          - `./flow-server`
+          EOF
+          )"
+
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            create_flags=(
+              --repo "$GITHUB_REPOSITORY"
+              --title "$GITHUB_REF_NAME"
+              --verify-tag
+              --draft
+              --generate-notes
+              --notes "$notes"
+            )
+            if [ "$PRERELEASE" = "true" ]; then
+              create_flags+=(--prerelease --latest=false)
+            else
+              create_flags+=(--latest)
+            fi
+            gh release create "$GITHUB_REF_NAME" dist/* "${create_flags[@]}"
+          fi
+
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$GITHUB_REF_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft=false \
+              --prerelease \
+              --latest=false
+          else
+            gh release edit "$GITHUB_REF_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft=false \
+              --latest
+          fi

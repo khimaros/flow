@@ -38,6 +38,7 @@ test: test-api-e2e test-ui-e2e test-cli-e2e test-e2e test-release
 
 test-release:
 	python3 tests/test_release_version.py
+	python3 tests/test_release_workflow.py
 .PHONY: test-release
 
 test-e2e: build-api
@@ -100,6 +101,10 @@ update-gitignore:
 bundle:
 	./scripts/bundle-release.sh $(BUNDLE_ARGS)
 .PHONY: bundle
+
+bump:
+	python3 scripts/bump.py $(if $(LEVEL),--level "$(LEVEL)",) $(if $(VERSION),--version "$(VERSION)",)
+.PHONY: bump
 
 format:
 	cd ui && npm run format

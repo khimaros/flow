@@ -96,7 +96,7 @@ fn extract_rhai_error_details(err: &EvalAltResult) -> (String, String) {
     }
 }
 
-/// build a fresh node registry on demand. mirrors LoopNode::fresh_registry —
+/// build a fresh node registry on demand. mirrors LoopNode::fresh_registry --
 /// a directory scan of user_nodes/ runs each time, which is fine for tool-call
 /// cadence (LLM round-trips dominate) and avoids stale caches.
 fn fresh_node_registry() -> crate::engine::NodeRegistry {
@@ -761,7 +761,7 @@ impl RhaiEngine {
         let accumulated_state: Arc<std::sync::Mutex<HashMap<String, String>>> =
             Arc::new(std::sync::Mutex::new(HashMap::new()));
 
-        // register emit_output(output_name, delta_text) — appends delta and emits
+        // register emit_output(output_name, delta_text) -- appends delta and emits
         let emit_fn = ctx.emit_partial_output.clone();
         let acc = accumulated_state.clone();
         engine.register_fn(
@@ -779,7 +779,7 @@ impl RhaiEngine {
             },
         );
 
-        // emit_output_value(output_name, accumulated) — emit a structured
+        // emit_output_value(output_name, accumulated) -- emit a structured
         // (non-string) partial output value (map, array, etc). use when the
         // output is shaped like an array of objects (e.g. tool_calls) and the
         // string-streaming `emit_output` would coerce items into a single
@@ -808,7 +808,7 @@ impl RhaiEngine {
         // generic SSE request. parses server-sent events into an events array
         // ({event, data}); optional emit specs in options drive live partial
         // output emission (each spec = {event, path, output}). host holds no
-        // protocol-specific knowledge — callers shape their own handling.
+        // protocol-specific knowledge -- callers shape their own handling.
         let sse_emit_fn = ctx.emit_partial_output.clone();
         let sse_cancelled = ctx.cancelled.clone();
         engine.register_fn(

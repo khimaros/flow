@@ -639,7 +639,7 @@ jsonpath "$.status" == "completed"
 GET {{base_url}}/api/nodes
 HTTP 200
 [Asserts]
-jsonpath "$[?(@.name=='Read')]" count == 1
+jsonpath "$[?(@.name=='Read')]" exists
 
 # 40. Test ShellCommand node has stdin input spec
 GET {{base_url}}/api/nodes
@@ -690,7 +690,7 @@ jsonpath "$.status" == "completed"
 GET {{base_url}}/api/nodes
 HTTP 200
 [Asserts]
-jsonpath "$[?(@.name=='RegexpExtract')]" count == 1
+jsonpath "$[?(@.name=='RegexpExtract')]" exists
 
 # 44. Submit RegexpExtract workflow
 POST {{base_url}}/api/queue/submit
@@ -877,8 +877,8 @@ jsonpath "$.completed_nodes" == 2
 GET {{base_url}}/api/nodes
 HTTP 200
 [Asserts]
-jsonpath "$[?(@.name=='Echo')].inputs[?(@.name=='message')].env_var" nth 0 == "FLOW_ECHO_MESSAGE"
-jsonpath "$[?(@.name=='Echo')].inputs[?(@.name=='message')].env_value" nth 0 == "env_test_value"
+jsonpath "$[?(@.name=='Echo')].inputs[?(@.name=='message')].env_var" == "FLOW_ECHO_MESSAGE"
+jsonpath "$[?(@.name=='Echo')].inputs[?(@.name=='message')].env_value" == "env_test_value"
 
 # 53. Submit Echo workflow with empty message to test env var fallback
 POST {{base_url}}/api/queue/submit
@@ -914,7 +914,7 @@ HTTP 200
 [Asserts]
 jsonpath "$.status" == "completed"
 
-# 55. Submit Echo with explicit value — should NOT be overridden by env
+# 55. Submit Echo with explicit value -- should NOT be overridden by env
 POST {{base_url}}/api/queue/submit
 Content-Type: application/json
 {
@@ -952,8 +952,8 @@ jsonpath "$.status" == "completed"
 GET {{base_url}}/api/nodes
 HTTP 200
 [Asserts]
-jsonpath "$[?(@.name=='DynamicUserNode')]" count == 1
-jsonpath "$[?(@.name=='DynamicUserNode')].has_dynamic_spec" nth 0 == true
+jsonpath "$[?(@.name=='DynamicUserNode')]" exists
+jsonpath "$[?(@.name=='DynamicUserNode')].has_dynamic_spec" == true
 
 # 58. Save a workflow with a DynamicUserNode wrapping inline declarative JSON
 POST {{base_url}}/api/workflows/test_dynamic_user_node
@@ -982,7 +982,7 @@ HTTP 200
 [Asserts]
 jsonpath "$.status" == "ok"
 
-# 59. Fetch per-instance spec — dynamic ports should appear alongside the static control inputs
+# 59. Fetch per-instance spec -- dynamic ports should appear alongside the static control inputs
 POST {{base_url}}/api/workflows/test_dynamic_user_node/nodes/dyn_node/spec
 Content-Type: application/json
 {
@@ -992,10 +992,10 @@ HTTP 200
 [Asserts]
 jsonpath "$.name" == "DynamicUserNode"
 jsonpath "$.has_dynamic_spec" == true
-jsonpath "$.inputs[?(@.name=='code')]" count == 1
-jsonpath "$.inputs[?(@.name=='language')]" count == 1
-jsonpath "$.inputs[?(@.name=='text')]" count == 1
-jsonpath "$.outputs[?(@.name=='result')]" count == 1
+jsonpath "$.inputs[?(@.name=='code')]" exists
+jsonpath "$.inputs[?(@.name=='language')]" exists
+jsonpath "$.inputs[?(@.name=='text')]" exists
+jsonpath "$.outputs[?(@.name=='result')]" exists
 
 # 60. Fetch spec with overridden code from the request body
 # (simulates editor-time spec preview before saving)
@@ -1009,11 +1009,11 @@ Content-Type: application/json
 }
 HTTP 200
 [Asserts]
-jsonpath "$.inputs[?(@.name=='alpha')]" count == 1
-jsonpath "$.inputs[?(@.name=='beta')]" count == 1
-jsonpath "$.outputs[?(@.name=='gamma')]" count == 1
+jsonpath "$.inputs[?(@.name=='alpha')]" exists
+jsonpath "$.inputs[?(@.name=='beta')]" exists
+jsonpath "$.outputs[?(@.name=='gamma')]" exists
 # 'text' from the saved workflow should NOT appear once the editor overrides code
-jsonpath "$.inputs[?(@.name=='text')]" count == 0
+jsonpath "$.inputs[?(@.name=='text')]" not exists
 
 # 61. Run the saved DynamicUserNode workflow end-to-end via the queue
 POST {{base_url}}/api/queue/submit

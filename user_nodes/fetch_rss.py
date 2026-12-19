@@ -232,10 +232,10 @@ def format_digest_item(item):
         meta_bits.append(item["published_human"])
     if item.get("author"):
         meta_bits.append(item["author"])
-    meta_line = " — ".join(meta_bits)
+    meta_line = " -- ".join(meta_bits)
     if item.get("link"):
         link_frag = f"[source]({item['link']})"
-        meta_line = f"*{meta_line}* · {link_frag}" if meta_line else link_frag
+        meta_line = f"*{meta_line}* | {link_frag}" if meta_line else link_frag
     elif meta_line:
         meta_line = f"*{meta_line}*"
     if meta_line:

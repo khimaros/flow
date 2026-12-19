@@ -39,7 +39,7 @@ impl Node for ShellCommandNode {
                     "shell command line, run via the chosen `shell` with `-c` (default \
                      `sh`). Pipes, redirects, quoting, globs, and env-expansion all \
                      work (e.g., \"du -sh * | sort -h\"). Mutually exclusive with \
-                     `argv` — set exactly one."
+                     `argv` -- set exactly one."
                         .to_string(),
                 ),
                 ..Default::default()
@@ -65,11 +65,11 @@ impl Node for ShellCommandNode {
                 required: false,
                 description: Some(
                     "explicit argument vector for direct execution (no shell). First \
-                     element is the program, rest are its arguments — e.g., \
+                     element is the program, rest are its arguments -- e.g., \
                      [\"ls\", \"-l\", \"/tmp\"]. No shell metacharacter interpretation: \
                      pipes, redirects, quoting and env-expansion are NOT interpreted. \
                      Use `command` if you need any of those. Mutually exclusive with \
-                     `command` — set exactly one."
+                     `command` -- set exactly one."
                         .to_string(),
                 ),
                 ..Default::default()
@@ -154,7 +154,7 @@ impl Node for ShellCommandNode {
             }
             (Some(_), false) => {
                 return Err(anyhow!(
-                    "`command` and `argv` are mutually exclusive — set exactly one"
+                    "`command` and `argv` are mutually exclusive -- set exactly one"
                 ))
             }
             (None, true) => {

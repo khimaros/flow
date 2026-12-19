@@ -141,7 +141,7 @@ pub enum UIComponent {
     },
     /// like DynamicSelect, but for `list`-typed inputs. renders as a
     /// checkbox/chip multi-select; value is a list of selected strings.
-    /// options are fetched via get_options() — same mechanism as DynamicSelect.
+    /// options are fetched via get_options() -- same mechanism as DynamicSelect.
     DynamicMultiSelect {
         depends_on: Vec<String>,
     },

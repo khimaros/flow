@@ -1,6 +1,6 @@
 [package]
 name = "flow-rs"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 
 [dependencies]
@@ -50,3 +50,6 @@ default = ["python", "typescript"]
 python = ["dep:pyo3"]
 lua = []
 typescript = ["dep:boa_engine"]
+
+[profile.release]
+strip = true

@@ -118,7 +118,7 @@ export const DynamicSelectControl: React.FC<DynamicSelectControlProps> = ({
             whiteSpace: "nowrap",
           }}
         >
-          {triggerText || "select…"}
+          {triggerText || "select..."}
         </span>
         {value && !disabled && (
           <span

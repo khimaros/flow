@@ -203,7 +203,7 @@ impl Node for ScriptDefinedNode {
         );
 
         // execute on a blocking thread and race it against the cancellation
-        // token. if the job is cancelled, we return immediately — the blocking
+        // token. if the job is cancelled, we return immediately -- the blocking
         // thread cannot be aborted, but the cancelled flag is shared via
         // script_ctx so cancellation-aware native fns (e.g. rhai http_request)
         // will also observe it and abort their in-flight work.

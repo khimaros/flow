@@ -17,6 +17,7 @@
 # --python   python version label, eg 3.12 (default: detected from `python3 --version`)
 # --target   rust target triple to build for (default: host; passed to cargo --target)
 # --python-bin  path to python interpreter to link pyo3 against (default: python3)
+# --output-dir  output directory for the tarball (default: dist)
 # --no-python   build without pyo3; drops py<ver> suffix from tarball name
 
 set -euo pipefail
@@ -40,7 +41,7 @@ while [[ $# -gt 0 ]]; do
         --python-bin) PYTHON_BIN="$2"; shift 2 ;;
         --output-dir) OUT_DIR="$2"; shift 2 ;;
         --no-python) NO_PYTHON=1; shift ;;
-        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
         *) echo "unknown arg: $1" >&2; exit 2 ;;
     esac
 done
@@ -63,8 +64,15 @@ trap 'rm -rf "$STAGE"' EXIT
 echo "==> building ui"
 (cd ui && npm run build)
 
-echo "==> building rust binaries (python=${PYVER:-off}, target=${RUST_TARGET:-host})"
-CARGO_ARGS=(build --release --workspace)
+echo "==> building rust binaries (version=${VERSION}, python=${PYVER:-off}, target=${RUST_TARGET:-host})"
+WORKSPACE_DIR="$(pwd)"
+REMAP_FLAGS="--remap-path-prefix=${WORKSPACE_DIR}=/src"
+if [[ -n "${HOME:-}" ]]; then
+    REMAP_FLAGS="${REMAP_FLAGS} --remap-path-prefix=${HOME}=/build"
+fi
+export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }${REMAP_FLAGS}"
+
+CARGO_ARGS=(build --release --locked --workspace)
 [[ -n "$RUST_TARGET" ]] && CARGO_ARGS+=(--target "$RUST_TARGET")
 if [[ "$NO_PYTHON" -eq 1 ]]; then
     CARGO_ARGS+=(--no-default-features --features typescript)
