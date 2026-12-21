@@ -2008,8 +2008,8 @@ function AppInner() {
               </ControlButton>
             </Controls>
             <Background
-              color={resolvedTheme === "dark" ? "#555" : "#888"}
-              gap={15}
+              color={resolvedTheme === "dark" ? "#3f3f48" : "#c8c8d0"}
+              gap={16}
             />
           </ReactFlow>
         </div>

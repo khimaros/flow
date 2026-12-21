@@ -10,6 +10,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/release.yml"
+RELEASE_NOTES = ROOT / ".github/release-notes.md"
 BUNDLE_SCRIPT = ROOT / "scripts/bundle-release.sh"
 VERSION_SCRIPT = ROOT / "scripts/release-version.sh"
 BUMP_SCRIPT = ROOT / "scripts/bump.py"
@@ -84,6 +85,38 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("gh release create", self.text)
         self.assertIn("SHA256SUMS", self.text)
         self.assertIn("LC_ALL=C sha256sum", self.text)
+
+    def test_release_notes_and_reap_installability(self):
+        self.assertTrue(RELEASE_NOTES.is_file(), ".github/release-notes.md must exist")
+        notes = RELEASE_NOTES.read_text(encoding="utf-8")
+        self.assertTrue(notes.isascii(), ".github/release-notes.md must be ASCII only")
+        self.assertIn("## install", notes)
+        self.assertIn("reap install", notes)
+        self.assertIn("-a '*-", notes)
+        self.assertIn("SHA256SUMS", notes)
+        self.assertIn("## quick start", notes)
+        _, _, publish_section = self.text.partition("\n  publish:")
+        self.assertIn("actions/checkout@", publish_section)
+        self.assertIn(".github/release-notes.md", publish_section)
+        self.assertIn("--generate-notes", publish_section)
+
+    def test_makefile_canonical_targets(self):
+        for target in (
+            "build",
+            "lint",
+            "test",
+            "test-e2e",
+            "precommit",
+            "bump",
+            "release",
+            "clean",
+            "clean-intermediates",
+        ):
+            self.assertRegex(
+                self.makefile_text,
+                rf"(?m)^{re.escape(target)}:",
+                f"Makefile missing canonical target: {target}",
+            )
 
     def test_cargo_build_locked_remapped_and_stripped(self):
         self.assertIn("--locked", self.bundle_text)

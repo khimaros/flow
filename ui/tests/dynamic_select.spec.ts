@@ -19,6 +19,9 @@ test.describe("Dynamic options popup", () => {
     await flowPage.addNode("OpenAI Text Generation");
     await page.locator(TOOLS_TRIGGER).first().click();
     await expect(page.getByPlaceholder(SEARCH)).toBeVisible();
+    await expect(page.locator(`${POPUP} label`).first()).toBeVisible({
+      timeout: 15000,
+    });
   });
 
   test("rows show the label alongside the value", async ({ page }) => {

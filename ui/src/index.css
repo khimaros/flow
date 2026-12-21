@@ -1,42 +1,71 @@
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /* shared brand tokens (light pair + golden-ratio scale) */
+  --bg: #f2f2f5;
+  --surface: #ffffff;
+  --stage: #f6f6f8;
+  --code-bg: #f6f6f8;
+  --fg: #111113;
+  --muted: #5c5c64;
+  --border: #e0e0e6;
+  --border-strong: #a0a0aa;
+
+  --ok: #15803d;
+  --warn: #b45309;
+  --err: #b91c1c;
+
+  --accent: #3b82f6;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-fg: #ffffff;
+
+  /* golden-ratio (phi = 1.618) spacing & radius scale */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 10px;
+  --space-4: 16px;
+  --space-5: 26px;
+  --space-6: 42px;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-xs: 5px;
+  --radius-pill: 999px;
+
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  font-family: var(--sans);
   /* default light scheme for native form controls */
   color-scheme: light;
-  accent-color: #2563eb;
-  /* Increased contrast for light mode */
-  --bg-color: #f1f5f9;
-  /* Slightly darker background to make white panels pop */
-  --text-color: #020617;
-  /* Darker text */
+  accent-color: var(--accent);
 
-  --node-bg: #ffffff;
-  --node-border: #94a3b8;
-  /* Darker border */
-  --node-border-selected: #2563eb;
-  --node-header-bg: #e2e8f0;
-  --node-text: #1e293b;
+  --bg-color: var(--bg);
+  --text-color: var(--fg);
+
+  --node-bg: var(--surface);
+  --node-border: var(--border-strong);
+  --node-border-selected: var(--accent);
+  --node-header-bg: var(--stage);
+  --node-text: var(--fg);
   --node-shadow:
     0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 
-  --panel-bg: #ffffff;
-  --panel-border: #cbd5e1;
-  /* Darker panel border */
-  --panel-header-bg: #f8fafc;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border);
+  --panel-header-bg: var(--stage);
 
-  --primary-color: #3b82f6;
+  --primary-color: var(--accent);
   --primary-hover: #2563eb;
-  --danger-color: #ef4444;
-  --danger-hover: #dc2626;
+  --danger-color: var(--err);
+  --danger-hover: #991b1b;
 
-  --input-bg: #ffffff;
-  --input-border: #94a3b8;
-  /* Darker input border */
-  --input-text: #020617;
+  --input-bg: var(--code-bg);
+  --input-border: var(--border-strong);
+  --input-text: var(--fg);
 
-  --button-bg: #ffffff;
-  --button-hover: #f1f5f9;
-  --button-border: #cbd5e1;
-  --button-text: #0f172a;
+  --button-bg: var(--surface);
+  --button-hover: var(--bg);
+  --button-border: var(--border);
+  --button-text: var(--fg);
 
   --type-string: #22c55e;
   --type-number: #3b82f6;
@@ -45,42 +74,65 @@
   --type-object: #f59e0b;
   --type-boolean: #ec4899;
   --type-list: #8b5cf6;
-  --type-any: #64748b;
+  --type-any: #5c5c64;
   --type-file: #14b8a6;
 }
 
-/* Dark theme variables - used by both explicit dark mode and system preference */
+/* dark OLED theme variables - used by both explicit dark mode and system preference */
 [data-theme="dark"],
 :root[data-theme="system"] {
   /* tell the browser to render native form controls (checkboxes,
      number-input spin buttons, scrollbars) in dark mode */
   color-scheme: dark;
+
+  --bg: #09090b;
+  --surface: #121215;
+  --stage: #0d0d10;
+  --code-bg: #0c0c0f;
+  --fg: #ececee;
+  --muted: #8b8b92;
+  --border: #232329;
+  --border-strong: #3f3f48;
+
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --err: #f87171;
+
+  --accent: #60a5fa;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-fg: #09090b;
+
   /* tint for native :checked controls (checkboxes, radios) */
-  accent-color: #60a5fa;
-  /* Using Zinc/Neutral tones for True Gray feel, less Blue than Slate */
-  --bg-color: #18181b;
-  --text-color: #f4f4f5;
+  accent-color: var(--accent);
 
-  --node-bg: #27272a;
-  --node-border: #52525b;
-  --node-border-selected: #60a5fa;
-  --node-header-bg: #18181b;
-  --node-text: #e4e4e7;
+  --bg-color: var(--bg);
+  --text-color: var(--fg);
+
+  --node-bg: var(--surface);
+  --node-border: var(--border-strong);
+  --node-border-selected: var(--accent);
+  --node-header-bg: var(--stage);
+  --node-text: var(--fg);
   --node-shadow:
-    0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+    0 4px 6px -1px rgb(0 0 0 / 0.6), 0 2px 4px -2px rgb(0 0 0 / 0.5);
 
-  --panel-bg: #27272a;
-  --panel-border: #52525b;
-  --panel-header-bg: #18181b;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border);
+  --panel-header-bg: var(--stage);
 
-  --input-bg: #09090b;
-  --input-border: #3f3f46;
-  --input-text: #ffffff;
+  --primary-color: var(--accent);
+  --primary-hover: #3b82f6;
+  --danger-color: var(--err);
+  --danger-hover: #ef4444;
 
-  --button-bg: #27272a;
-  --button-hover: #3f3f46;
-  --button-border: #52525b;
-  --button-text: #f4f4f5;
+  --input-bg: var(--code-bg);
+  --input-border: var(--border-strong);
+  --input-text: var(--fg);
+
+  --button-bg: var(--surface);
+  --button-hover: var(--border);
+  --button-border: var(--border-strong);
+  --button-text: var(--fg);
 
   --type-string: #4ade80;
   --type-number: #60a5fa;
@@ -89,35 +141,57 @@
   --type-object: #fbbf24;
   --type-boolean: #f472b6;
   --type-list: #a78bfa;
-  --type-any: #94a3b8;
+  --type-any: #8b8b92;
   --type-file: #2dd4bf;
 }
 
-/* System theme only applies dark when system prefers dark */
+/* system theme only applies dark when system prefers dark */
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
     color-scheme: light;
-    accent-color: #2563eb;
-    /* Reset to light theme variables (inherited from :root) */
-    --bg-color: #f1f5f9;
-    --text-color: #020617;
-    --node-bg: #ffffff;
-    --node-border: #94a3b8;
-    --node-border-selected: #2563eb;
-    --node-header-bg: #e2e8f0;
-    --node-text: #1e293b;
+
+    --bg: #f2f2f5;
+    --surface: #ffffff;
+    --stage: #f6f6f8;
+    --code-bg: #f6f6f8;
+    --fg: #111113;
+    --muted: #5c5c64;
+    --border: #e0e0e6;
+    --border-strong: #a0a0aa;
+
+    --ok: #15803d;
+    --warn: #b45309;
+    --err: #b91c1c;
+
+    --accent: #3b82f6;
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --accent-fg: #ffffff;
+
+    accent-color: var(--accent);
+
+    --bg-color: var(--bg);
+    --text-color: var(--fg);
+    --node-bg: var(--surface);
+    --node-border: var(--border-strong);
+    --node-border-selected: var(--accent);
+    --node-header-bg: var(--stage);
+    --node-text: var(--fg);
     --node-shadow:
       0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    --panel-bg: #ffffff;
-    --panel-border: #cbd5e1;
-    --panel-header-bg: #f8fafc;
-    --input-bg: #ffffff;
-    --input-border: #94a3b8;
-    --input-text: #020617;
-    --button-bg: #ffffff;
-    --button-hover: #f1f5f9;
-    --button-border: #cbd5e1;
-    --button-text: #0f172a;
+    --panel-bg: var(--surface);
+    --panel-border: var(--border);
+    --panel-header-bg: var(--stage);
+    --primary-color: var(--accent);
+    --primary-hover: #2563eb;
+    --danger-color: var(--err);
+    --danger-hover: #991b1b;
+    --input-bg: var(--code-bg);
+    --input-border: var(--border-strong);
+    --input-text: var(--fg);
+    --button-bg: var(--surface);
+    --button-hover: var(--bg);
+    --button-border: var(--border);
+    --button-text: var(--fg);
     --type-string: #22c55e;
     --type-number: #3b82f6;
     --type-integer: #3b82f6;
@@ -125,7 +199,7 @@
     --type-object: #f59e0b;
     --type-boolean: #ec4899;
     --type-list: #8b5cf6;
-    --type-any: #64748b;
+    --type-any: #5c5c64;
     --type-file: #14b8a6;
   }
 }
@@ -170,12 +244,8 @@ textarea::placeholder {
    (--input-bg / --text-color) inline; these rules theme the prose children
    that react-markdown emits with no class names of their own. */
 .markdown-body {
-  font-family:
-    "Inter",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  line-height: 1.5;
+  font-family: var(--sans);
+  line-height: 1.618;
 }
 
 .markdown-body > :first-child {
@@ -258,22 +328,22 @@ textarea::placeholder {
 }
 
 .markdown-body code {
-  font-family: "JetBrains Mono", Menlo, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 0.9em;
   background: var(--input-bg);
   border: 1px solid var(--panel-border);
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-xs);
 }
 
 .markdown-body pre {
-  font-family: "JetBrains Mono", Menlo, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 0.9em;
   background: var(--input-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 4px;
-  padding: 8px 10px;
-  margin: 8px 0;
+  border-radius: var(--radius-xs);
+  padding: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -325,14 +395,7 @@ body {
   min-height: 100vh;
   background-color: var(--bg-color);
   color: var(--text-color);
-  font-family:
-    "Inter",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
+  font-family: var(--sans);
 }
 
 /* Common UI Elements */
@@ -348,12 +411,12 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--button-bg);
   color: var(--button-text);
   border: 1px solid var(--button-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
 }
 
@@ -387,12 +450,12 @@ button {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 6px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   background: var(--button-bg);
   color: var(--button-text);
   border: 1px solid var(--button-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
 }
 
@@ -436,7 +499,7 @@ textarea {
   border: 1px solid var(--input-border);
   background: var(--input-bg);
   color: var(--input-text);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   transition: border-color 0.2s;
 }
 
@@ -504,8 +567,8 @@ textarea:focus {
 /* Visible node frame */
 .node-frame {
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 8px;
+  border: 1px solid var(--node-border);
+  border-radius: var(--radius-sm);
   background: var(--node-bg);
   min-width: 240px;
   color: var(--node-text);
@@ -581,7 +644,7 @@ textarea:focus {
 /* React Flow Customizations - High Specificity to override default styles */
 .react-flow__controls {
   box-shadow: var(--node-shadow);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--panel-border) !important;
 }

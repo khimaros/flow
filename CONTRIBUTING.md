@@ -95,8 +95,9 @@ the run then goes:
 - **build-macos** / **build-linux** build the twelve tarballs in parallel using
   the pinned toolchain from `.mise.toml` and upload them as workflow artifacts.
 - **publish** runs only once every matrix job succeeds, generates sorted
-  `SHA256SUMS`, creates a draft release with all assets via `gh release`, and
-  flips the draft public.
+  `SHA256SUMS`, creates a draft release with all assets via `gh release`
+  (prepending `.github/release-notes.md` above GitHub's generated changelog),
+  and flips the draft public.
 
 so the release only becomes visible once every tarball and `SHA256SUMS` have
 landed. if a build fails, no release is created; fix it and re-run the failed
